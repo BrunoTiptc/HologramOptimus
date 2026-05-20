@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Hologram Optimus</title>
+ <style>
+  html, body {
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    background: #000;
+    overflow: hidden;
+  }
+  #hologram-display {
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+  }
+</style>
+</head>
+<body>
+  <div id="hologram-display"></div>
+
+  <script type="module">
+    import HologramRobot from './HologramRobot.js';
+
+    // Inicializa o Robô dentro da Div do Display
+    const robot = new HologramRobot('hologram-display');
+
+    // Simulação de estados
+    setTimeout(() => robot.setRobotState("processing"), 3000);
+    setTimeout(() => robot.setRobotState("success"), 7000);
+    setTimeout(() => robot.setRobotState("idle"), 10000);
+  </script>
+</body>
+</html>

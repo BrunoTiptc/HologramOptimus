@@ -1,0 +1,4 @@
+contruir a imagem$  docker build -t hologram-robot .
+subir o container$  docker run -p 8080:8080 hologram-robot
+
+Navegador  http://localhost:8080
