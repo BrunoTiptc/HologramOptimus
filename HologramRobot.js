@@ -255,6 +255,16 @@ class HologramRobot {
                 this.rightEye.material.opacity = 1.0;
                 break;
 
+            case "speaking":
+                // Cor roxa tecnológica/magenta para estado de fala
+                this.leftEye.material.color.setHex(0xd880ff);
+                this.rightEye.material.color.setHex(0xd880ff);
+                this.antennaLeft.children[1].material.color.setHex(0xd880ff);
+                this.antennaRight.children[1].material.color.setHex(0xd880ff);
+                this.leftEye.material.opacity = 1.0;
+                this.rightEye.material.opacity = 1.0;
+                break;
+
             case "processing":
                 this.leftEye.material.color.setHex(0xffaa00);
                 this.rightEye.material.color.setHex(0xffaa00);
@@ -308,9 +318,24 @@ class HologramRobot {
             this.antennaLeft.children[1].scale.set(antennaPulse, antennaPulse, antennaPulse);
             this.antennaRight.children[1].scale.set(antennaPulse, antennaPulse, antennaPulse);
 
-            // Boca animando (pulsação horizontal)
-            const mouthAnim = (Math.sin(elapsedTime * 4.0) * 0.12) + 1;
-            this.mouth.scale.x = mouthAnim;
+            // Boca animando conforme o estado
+            if (this.currentState === "speaking") {
+                // Animação orgânica de fala (abrindo e fechando rápido no eixo Y e X)
+                const speakFreq = elapsedTime * 22.0;
+                const mouthOpenY = (Math.abs(Math.sin(speakFreq)) * 5.0) + 1.0; // Varia bastante a altura
+                const mouthOpenX = (Math.sin(speakFreq * 0.5) * 0.18) + 0.9;   // Modulação suave de largura
+                
+                this.mouth.scale.y = mouthOpenY;
+                this.mouth.scale.x = mouthOpenX;
+
+                // Pequeno tremor orgânico na cabeça durante a fala
+                this.robotGroup.position.y += Math.sin(elapsedTime * 8.0) * 0.015;
+            } else {
+                // Respiração padrão (apenas pulsação horizontal suave)
+                this.mouth.scale.y = 1.0;
+                const mouthAnim = (Math.sin(elapsedTime * 4.0) * 0.12) + 1;
+                this.mouth.scale.x = mouthAnim;
+            }
 
             // Comportamento do estado PROCESSING (Piscar de olhos)
             if (this.currentState === "processing") {

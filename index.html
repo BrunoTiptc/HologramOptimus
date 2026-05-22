@@ -2,36 +2,650 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Hologram Optimus</title>
- <style>
-  html, body {
-    width: 100vw;
-    height: 100vh;
-    margin: 0;
-    padding: 0;
-    background: #000;
-    overflow: hidden;
-  }
-  #hologram-display {
-    width: 100vw;
-    height: 100vh;
-    background: #000;
-  }
-</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🤖 Optimus Hologram - Espelho Mágico</title>
+  <!-- Importando fontes modernas do Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg-dark: #030308;
+      --accent-cyan: #00f0ff;
+      --accent-magenta: #d880ff;
+      --accent-orange: #ff9d00;
+      --accent-green: #00ff66;
+      --accent-red: #ff3838;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --card-bg: rgba(10, 12, 26, 0.65);
+      --card-border: rgba(216, 128, 255, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+    }
+
+    #hologram-display {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    /* Linhas de escaneamento globais para efeito sci-fi */
+    body::before {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.04));
+      z-index: 2;
+      background-size: 100% 4px, 6px 100%;
+      pointer-events: none;
+    }
+
+    /* Painel de Controle Glassmorphism Premium */
+    .control-panel {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      width: 390px;
+      max-width: calc(100vw - 48px);
+      background: var(--card-bg);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 24px;
+      z-index: 10;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(216, 128, 255, 0.06);
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .panel-header {
+      margin-bottom: 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 14px;
+    }
+
+    .panel-header h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #00f0ff, #d880ff, #7000ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .panel-header .robot-icon {
+      font-size: 1.8rem;
+      filter: drop-shadow(0 0 8px rgba(216, 128, 255, 0.6));
+      animation: floatIcon 3s ease-in-out infinite;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    /* Status Grid */
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .status-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .status-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .status-value {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Cores de Conexão */
+    .dot-connected {
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+    }
+    .dot-disconnected {
+      background: var(--accent-orange);
+      box-shadow: 0 0 10px var(--accent-orange);
+      animation: pulse 1.5s infinite;
+    }
+
+    /* Cores de Estado do Holograma */
+    .state-idle { color: var(--accent-cyan); text-shadow: 0 0 8px rgba(0, 240, 255, 0.4); }
+    .state-speaking { color: var(--accent-magenta); text-shadow: 0 0 10px rgba(216, 128, 255, 0.5); }
+    .state-processing { color: var(--accent-orange); text-shadow: 0 0 8px rgba(255, 157, 0, 0.4); }
+    .state-success { color: var(--accent-green); text-shadow: 0 0 8px rgba(0, 255, 102, 0.4); }
+    .state-error { color: var(--accent-red); text-shadow: 0 0 8px rgba(255, 56, 56, 0.4); }
+
+    /* Botões Interativos Premium */
+    .actions-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .actions-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 2px;
+    }
+
+    .btn {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      color: var(--text-main);
+      padding: 13px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::before {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.04), transparent);
+      transition: 0.5s;
+    }
+
+    .btn:hover::before {
+      left: 100%;
+    }
+
+    .btn:hover {
+      background: rgba(216, 128, 255, 0.06);
+      border-color: rgba(216, 128, 255, 0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(216, 128, 255, 0.08);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-diag:hover {
+      background: rgba(0, 240, 255, 0.06);
+      border-color: rgba(0, 240, 255, 0.3);
+      box-shadow: 0 5px 15px rgba(0, 240, 255, 0.08);
+    }
+
+    .btn-error:hover {
+      background: rgba(255, 56, 56, 0.06);
+      border-color: rgba(255, 56, 56, 0.3);
+      box-shadow: 0 5px 15px rgba(255, 56, 56, 0.08);
+    }
+
+    .arrow {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.1rem;
+      opacity: 0.4;
+      transition: transform 0.3s;
+    }
+
+    .btn:hover .arrow {
+      opacity: 1;
+      transform: translateX(4px);
+    }
+
+    /* Campo de Custom Command */
+    .custom-command-container {
+      margin-top: 4px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .cmd-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--text-main);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.85rem;
+      outline: none;
+      transition: all 0.3s;
+    }
+
+    .cmd-input:focus {
+      border-color: var(--accent-magenta);
+      box-shadow: 0 0 10px rgba(216, 128, 255, 0.15);
+    }
+
+    .btn-send {
+      background: linear-gradient(135deg, #d880ff, #7000ff);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      width: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.3s;
+    }
+
+    .btn-send:hover {
+      opacity: 0.95;
+      transform: scale(1.05);
+      box-shadow: 0 0 15px rgba(216, 128, 255, 0.35);
+    }
+
+    .btn-send:active {
+      transform: scale(0.95);
+    }
+
+    /* Logs do Firestore */
+    .log-section {
+      margin-top: 20px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 14px;
+      padding: 14px;
+      font-family: 'Space Grotesk', monospace;
+      font-size: 0.72rem;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .log-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 8px;
+    }
+
+    .log-entry {
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      line-height: 1.35;
+      animation: fadeIn 0.3s forwards;
+    }
+
+    .log-entry-info { color: #00f0ff; }
+    .log-entry-voice { color: #d880ff; }
+    .log-entry-pending { color: #ff9d00; }
+    .log-entry-success { color: #00ff66; }
+    .log-entry-error { color: #ff3838; }
+
+    @keyframes pulse {
+      0% { opacity: 0.4; }
+      50% { opacity: 1; }
+      100% { opacity: 0.4; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes floatIcon {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* Painel decorativo lateral esquerdo (Grade de Calibração) */
+    .sci-decor {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+      font-family: 'Space Grotesk', monospace;
+      font-size: 0.7rem;
+      color: rgba(216, 128, 255, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
 </head>
 <body>
+  
+  <!-- Canvas Holográfico do Three.js -->
   <div id="hologram-display"></div>
 
+  <!-- Painel decorativo visual -->
+  <div class="sci-decor">
+    <div>HOST.TYPE: VIRTUAL VESSEL</div>
+    <div>GRID.CALIBRATION: 100%</div>
+    <div>RENDER.MODE: WEBGL 3D</div>
+    <div>NLP.INTEGRATION: WATSON SESSION</div>
+  </div>
+
+  <!-- Painel de Controle Flutuante -->
+  <div class="control-panel">
+    <div class="panel-header">
+      <h1><span class="robot-icon">🤖</span> OPTIMUS SYSTEM</h1>
+      <div class="subtitle">Hospedeiro Virtual e Espelho Mágico</div>
+    </div>
+
+    <!-- Grid de Status em Tempo Real -->
+    <div class="status-grid">
+      <div class="status-card">
+        <div class="status-label">Cérebro FastAPI</div>
+        <div class="status-value" id="brain-status">
+          <span class="dot dot-disconnected" id="conn-dot"></span>
+          <span id="conn-text">Desconectado</span>
+        </div>
+      </div>
+      <div class="status-card">
+        <div class="status-label">Estado Visual</div>
+        <div class="status-value state-idle" id="hologram-state">
+          IDLE
+        </div>
+      </div>
+    </div>
+
+    <!-- Seção de Testes de Ação (Firestore) e Sintetizador de Voz -->
+    <div class="actions-section">
+      <div class="actions-title">Ações e Diagnósticos (Firestore)</div>
+      
+      <button class="btn btn-diag" onclick="triggerAction('hospedeiro_diagnostico', 'Rodar Autodiagnóstico')">
+        <span>Rodar Autodiagnóstico</span>
+        <span class="arrow">→</span>
+      </button>
+
+      <button class="btn btn-error" onclick="triggerAction('sensor_temp_erro', 'Simular Erro de Sensor')">
+        <span>Simular Erro de Sensor</span>
+        <span class="arrow">→</span>
+      </button>
+
+      <div class="actions-title" style="margin-top: 10px;">Sintetizador de Voz ("Espelho Mágico")</div>
+      
+      <!-- Botões de Fala Rápida -->
+      <div style="display: flex; gap: 8px; margin-bottom: 2px;">
+        <button class="btn" style="padding: 10px; font-size: 0.72rem; flex: 1; justify-content: center; background: rgba(216, 128, 255, 0.03);" onclick="speakPhrase('welcome')">Boas-vindas</button>
+        <button class="btn" style="padding: 10px; font-size: 0.72rem; flex: 1; justify-content: center; background: rgba(216, 128, 255, 0.03);" onclick="speakPhrase('diagnosis')">Diagnóstico</button>
+        <button class="btn" style="padding: 10px; font-size: 0.72rem; flex: 1; justify-content: center; background: rgba(216, 128, 255, 0.03);" onclick="speakPhrase('mirror')">Espelho</button>
+      </div>
+
+      <!-- Comando de Voz Customizado -->
+      <div class="custom-command-container">
+        <input type="text" id="voice-input" class="cmd-input" placeholder="Escreva algo para o robô falar..." onkeypress="handleVoiceKeyPress(event)">
+        <button class="btn-send" onclick="speakCustomText()">🗣️</button>
+      </div>
+    </div>
+
+    <!-- Terminal de Logs de eventos -->
+    <div class="log-section" id="log-terminal">
+      <div class="log-title">Logs de Eventos</div>
+      <div class="log-entry log-entry-info">[SISTEMA] Inicializando módulo de holograma 3D...</div>
+    </div>
+  </div>
+
+  <!-- Carregando Lógica e Three.js -->
   <script type="module">
     import HologramRobot from './HologramRobot.js';
 
-    // Inicializa o Robô dentro da Div do Display
+    // Inicializa o Robô holográfico
     const robot = new HologramRobot('hologram-display');
+    window.robot = robot; // Expõe para acesso global
 
-    // Simulação de estados
-    setTimeout(() => robot.setRobotState("processing"), 3000);
-    setTimeout(() => robot.setRobotState("success"), 7000);
-    setTimeout(() => robot.setRobotState("idle"), 10000);
+    // Variáveis de conexão
+    let ws = null;
+    const BACKEND_URL = "localhost:8000";
+    
+    const brainStatusText = document.getElementById("conn-text");
+    const connDot = document.getElementById("conn-dot");
+    const hologramStateEl = document.getElementById("hologram-state");
+    const logTerminal = document.getElementById("log-terminal");
+
+    // Frases pré-configuradas do Espelho Mágico
+    const phrases = {
+      welcome: "Olá, operador! Eu sou o cérebro virtual do Optimus. É um imenso prazer servir você nesta jornada de engenharia evolucionária com inteligência artificial!",
+      diagnosis: "Iniciando autodiagnóstico do hospedeiro virtual. Conexão do cérebro ativa. Banco de dados Firebase conectado em tempo real. Módulo de inteligência artificial de quarenta TOPS registrado. Estou cem por cento operacional.",
+      mirror: "Espelho, espelho meu... Existe algum robô mais avançado do que eu neste ecossistema distribuído? Brincadeiras à parte, estou pronto para suas instruções."
+    };
+
+    // Adiciona log ao terminal visual
+    window.addLog = function(message, type = "info") {
+      const entry = document.createElement("div");
+      entry.className = `log-entry log-entry-${type}`;
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logTerminal.appendChild(entry);
+      logTerminal.scrollTop = logTerminal.scrollHeight;
+    };
+
+    // Conexão WebSocket com tratamento de reconexão
+    function connectWebSocket() {
+      addLog("Conectando ao Cérebro do Optimus...", "info");
+      
+      ws = new WebSocket(`ws://${BACKEND_URL}/ws/hologram`);
+
+      ws.onopen = () => {
+        addLog("Conexão estabelecida com o FastAPI!", "success");
+        brainStatusText.textContent = "Conectado";
+        connDot.className = "dot dot-connected";
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          
+          if (data.event === "state_change") {
+            const state = data.state;
+            const detail = data.detail || "";
+            
+            // Só muda se o robô não estiver ativamente falando localmente
+            if (window.speechSynthesis && window.speechSynthesis.speaking && state === "idle") {
+              return; // Ignora o reset do WebSocket se o robô ainda está no meio de uma fala local
+            }
+
+            // Atualiza o robô 3D
+            robot.setRobotState(state);
+            
+            // Atualiza texto de estado na UI
+            hologramStateEl.textContent = state.toUpperCase();
+            hologramStateEl.className = `status-value state-${state}`;
+            
+            // Logs baseados no estado
+            if (state === "processing") {
+              addLog(`[CÉREBRO] Processando comando: ${detail}`, "pending");
+            } else if (state === "success") {
+              addLog(`[CÉREBRO] Sucesso! ${detail}`, "success");
+            } else if (state === "error") {
+              addLog(`[CÉREBRO] Falha! ${detail}`, "error");
+            } else if (state === "idle") {
+              addLog(`[CÉREBRO] Pronto para o próximo comando`, "info");
+            }
+          } else if (data.event === "connected") {
+            addLog("Registrado no hub de telemetria.", "success");
+          }
+        } catch (e) {
+          console.error("Erro no processamento da mensagem do WebSocket:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        addLog("Conexão perdida. Tentando reconectar em 3s...", "error");
+        brainStatusText.textContent = "Desconectado";
+        connDot.className = "dot dot-disconnected";
+        hologramStateEl.textContent = "IDLE";
+        hologramStateEl.className = "status-value state-idle";
+        robot.setRobotState("idle");
+        
+        setTimeout(connectWebSocket, 3000);
+      };
+
+      ws.onerror = (err) => {
+        console.error("Erro no WebSocket:", err);
+      };
+    }
+
+    // Inicializa conexão WebSocket
+    connectWebSocket();
+
+    // Enviar ações para o Backend via HTTP (o backend criará o registro no Firestore e avisará o Websocket)
+    window.triggerAction = async function(command, readableName) {
+      const actionId = "action_" + Date.now();
+      const userId = "user_123";
+      
+      addLog(`Enviando requisição: '${readableName}'...`, "info");
+      
+      try {
+        const response = await fetch(`http://${BACKEND_URL}/robot/action`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            actionId: actionId,
+            userId: userId,
+            command: command
+          })
+        });
+
+        if (response.ok) {
+          addLog(`[FIRESTORE] Ação gravada e pendente.`, "pending");
+        } else {
+          addLog("Erro na requisição da API do Robô", "error");
+        }
+      } catch (err) {
+        addLog("Erro de rede ao conectar no Cérebro do Robô", "error");
+        console.error(err);
+      }
+    };
+
+    // =========================================================================
+    // SINTETIZADOR DE VOZ COM SINCRO DE BOCA 3D (ESPELHO MÁGICO)
+    // =========================================================================
+    const synth = window.speechSynthesis;
+
+    window.speakPhrase = function(key) {
+      const text = phrases[key];
+      if (text) speakText(text);
+    };
+
+    window.speakCustomText = function() {
+      const voiceInput = document.getElementById("voice-input");
+      const text = voiceInput.value.trim();
+      if (!text) return;
+      speakText(text);
+      voiceInput.value = "";
+    };
+
+    window.handleVoiceKeyPress = function(e) {
+      if (e.key === 'Enter') {
+        speakCustomText();
+      }
+    };
+
+    function speakText(text) {
+      if (!synth) {
+        addLog("Síntese de voz não suportada neste navegador.", "error");
+        return;
+      }
+
+      // Interrompe fala anterior se houver
+      if (synth.speaking) {
+        synth.cancel();
+      }
+
+      addLog(`[SAY] Falando frase...`, "voice");
+      
+      // Registra a fala no Firestore como uma ação do hospedeiro para fins de histórico
+      triggerAction("falar_holograma: " + text.substring(0, 32) + "...", "Fala do Robô");
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "pt-BR";
+      
+      // Ajuste de entonação para soar levemente robótico
+      utterance.pitch = 0.85; // Voz mais grave tecnológica
+      utterance.rate = 1.05;  // Ritmo computacional fluído
+
+      utterance.onstart = () => {
+        // Ativa o estado de fala e animação síncrona labial localmente
+        robot.setRobotState("speaking");
+        hologramStateEl.textContent = "SPEAKING";
+        hologramStateEl.className = "status-value state-speaking";
+      };
+
+      utterance.onend = () => {
+        // Termina a fala e volta para repouso
+        robot.setRobotState("idle");
+        hologramStateEl.textContent = "IDLE";
+        hologramStateEl.className = "status-value state-idle";
+        addLog(`[VOZ] Concluído.`, "success");
+      };
+
+      utterance.onerror = (e) => {
+        console.error("Erro na síntese de voz:", e);
+        robot.setRobotState("idle");
+        hologramStateEl.textContent = "IDLE";
+        hologramStateEl.className = "status-value state-idle";
+      };
+
+      synth.speak(utterance);
+    }
   </script>
 </body>
 </html>
