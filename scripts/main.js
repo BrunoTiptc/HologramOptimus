@@ -33,6 +33,9 @@ function connectWebSocket() {
     addLog("Conectado ao FastAPI!", "success");
     brainStatusText.textContent = "Conectado";
     connDot.className = "dot dot-connected";
+    robot.setRobotState("idle");
+    hologramStateEl.textContent = "IDLE";
+    hologramStateEl.className = "status-value state-idle";
   };
 
   ws.onmessage = (event) => {
@@ -51,6 +54,9 @@ function connectWebSocket() {
   ws.onclose = () => {
     brainStatusText.textContent = "Desconectado";
     connDot.className = "dot dot-disconnected";
+    hologramStateEl.textContent = "OFFLINE";
+    hologramStateEl.className = "status-value state-error";
+    robot.setRobotState("idle");
     setTimeout(connectWebSocket, 3000);
   };
 }
