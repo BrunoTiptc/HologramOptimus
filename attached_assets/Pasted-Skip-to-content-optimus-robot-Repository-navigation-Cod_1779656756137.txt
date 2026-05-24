@@ -1,0 +1,107 @@
+Skip to content
+optimus-robot
+Repository navigation
+Code
+Issues
+Pull requests
+Agents
+Sistema robótico distribuído com IA, mensageria assíncrona e QA profissional.
+
+ 1 star
+ 0 forks
+ 0 watching
+ 1 Branch
+ 0 Tags
+ Activity
+Public repository
+BrunoTiptc/optimus-robot
+Name	
+BrunoTiptc
+BrunoTiptc
+2 days ago
+Arquitetura
+3 months ago
+Documentacao
+2 days ago
+brain-core
+2 days ago
+optimus-robot
+2 days ago
+.env.example
+4 months ago
+.gitignore
+2 weeks ago
+README.md
+2 days ago
+docker-compose.yml
+2 weeks ago
+Repository files navigation
+README
+🤖 Optimus Robot
+Sistema Robótico Distribuído com IA, Edge Computing e Controle Físico em Tempo Real
+O Optimus Robot é um projeto de arquitetura de sistemas reais, combinando Inteligência Artificial, Edge Computing, Sistemas Distribuídos e integração com hardware embarcado.
+O sistema é projetado para simular ambientes de produção que exigem alta resiliência, desacoplamento e escalabilidade.
+
+📚 Fundamentação Teórica
+Engenharia de Software Evolucionária (Roger Pressman):
+Arquitetura permite crescimento incremental, evoluindo de protótipo simples para sistema distribuído completo sem comprometer a base.
+
+Sistemas Sócio-Técnicos (Ian Sommerville):
+Integra hardware, software e contexto operacional real. Considera falhas, latência e comunicação entre múltiplos dispositivos físicos.
+
+🧠 Visão Geral da Arquitetura
+Padrão: Master–Worker / Orquestrador + Edge + Firmware Layer
+
+🔹 Componentes principais
+🧠 Master (Raspberry Pi): Orquestração, regras de negócio e decisões de alto nível.
+🚀 AI Accelerator (40 TOPS): Modelos de IA para visão computacional, reconhecimento de voz e inferência em tempo real.
+⚙️ Arduino (Firmware Layer): Controle físico (sensores, motores, atuadores, leitura de ambiente).
+🔗 Mensageria Assíncrona (Redis / MQTT - futuro): Comunicação desacoplada entre módulos.
+🔄 Fluxo de Dados (Alto Nível)
+Sensores capturam dados via Arduino
+Arduino envia eventos para o Master (Raspberry Pi)
+Master processa ou encaminha para o módulo de IA
+Módulo de IA retorna decisão
+Master envia comandos de volta ao Arduino
+Arduino executa ações físicas no ambiente
+🧩 Estrutura do Repositório
+optimus-robot/
+├── brain-core/            # IA e tomada de decisão (Python/FastAPI)
+│   ├── app/
+│   ├── Dockerfile
+│   └── requirements.txt
+├── firmware/              # Código embarcado (Arduino/C++)
+├── ai-accelerator/        # Integração com módulo de IA (40 TOPS)
+├── control-panel/         # Interface e monitoramento (Node.js) - [Em breve]
+├── contracts/             # Definição de eventos/mensagens
+├── docker-compose.yml
+├── .env.example
+└── README.md
+Releases
+No releases published
+Create a new release
+Packages
+No packages published
+Publish your first package
+Contributors
+1
+@BrunoTiptc
+BrunoTiptc Bruno César
+Languages
+Python
+96.9%
+ 
+Dockerfile
+3.1%
+Suggested workflows
+Based on your tech stack
+Python Package using Anaconda logo
+Python Package using Anaconda
+Create and test a Python package on multiple Python versions using Anaconda for package management.
+Python package logo
+Python package
+Create and test a Python package on multiple Python versions.
+Python application logo
+Python application
+Create and test a Python application.
+More workflows
