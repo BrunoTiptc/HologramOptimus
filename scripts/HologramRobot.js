@@ -3,7 +3,6 @@ import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/thr
 class HologramRobot {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
-
         this.currentState = "idle";
 
         this._initScene();
@@ -17,8 +16,6 @@ class HologramRobot {
 
     _initScene() {
         this.scene = new THREE.Scene();
-
-        // PRETO ABSOLUTO = essencial pro holograma
         this.scene.background = new THREE.Color(0x000000);
 
         this.camera = new THREE.PerspectiveCamera(
@@ -27,23 +24,11 @@ class HologramRobot {
             0.1,
             100
         );
-
         this.camera.position.set(0, 0, 7);
 
-        this.renderer = new THREE.WebGLRenderer({
-            antialias: true,
-            alpha: false
-        });
-
-        this.renderer.setSize(
-            this.container.clientWidth,
-            this.container.clientHeight
-        );
-
-        this.renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio, 2)
-        );
-
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.2;
 
@@ -51,162 +36,101 @@ class HologramRobot {
     }
 
     _initLights() {
-        const ambientLight = new THREE.AmbientLight(0x222222);
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
         this.scene.add(ambientLight);
 
-        this.keyLight = new THREE.DirectionalLight(0x00ffaa, 1.5);
+        this.keyLight = new THREE.DirectionalLight(0x00ffff, 0.5);
         this.keyLight.position.set(5, 5, 5);
         this.scene.add(this.keyLight);
-
-        this.fillLight = new THREE.DirectionalLight(0x003366, 1.0);
-        this.fillLight.position.set(-5, -2, 2);
-        this.scene.add(this.fillLight);
     }
 
     _createRobot() {
         this.robotGroup = new THREE.Group();
 
         // =========================================
-        // SHADER HOLOGRÁFICO (ROSTO CINZA OPACO/TRANSPARENTE)
+        // ROSTO: Imagem como textura em um plano
         // =========================================
-        const vertexShader = `
-            varying vec3 vNormal;
-            varying vec3 vWorldPosition;
+        const textureLoader = new THREE.TextureLoader();
+        const faceTexture = textureLoader.load('/assets/robot-face.jpg');
 
-            void main() {
-                vNormal = normalize(normalMatrix * normal);
-                vec4 worldPos = modelMatrix * vec4(position, 1.0);
-                vWorldPosition = worldPos.xyz;
-                gl_Position = projectionMatrix * viewMatrix * worldPos;
-            }
-        `;
+        const facePlane = new THREE.PlaneGeometry(3.4, 3.4);
+        const faceMaterial = new THREE.MeshBasicMaterial({
+            map: faceTexture,
+            transparent: false
+        });
 
-        const fragmentShader = `
-            varying vec3 vNormal;
-            varying vec3 vWorldPosition;
+        this.faceMesh = new THREE.Mesh(facePlane, faceMaterial);
+        this.faceMesh.position.set(0, 0.1, 0);
+        this.robotGroup.add(this.faceMesh);
 
-            uniform vec3 baseColor;
-            uniform float time;
+        // =========================================
+        // OLHOS: Planos coloridos sobrepostos na posição dos olhos da imagem
+        // Ajustados para coincidir com os olhos ciano da imagem
+        // =========================================
+        const eyeGeo = new THREE.PlaneGeometry(0.32, 0.5);
 
-            void main() {
-                // Efeito de silhueta holográfica nas bordas
-                float edge = pow(1.0 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.0);
-                vec3 edgeGlow = baseColor * edge * 1.5;
-
-                // Linhas de escaneamento suaves
-                float scanline = sin(vWorldPosition.y * 60.0 - time * 3.0) * 0.05;
-
-                // Mistura final do Cinza com a transparência
-                vec3 finalColor = baseColor + edgeGlow + vec3(scanline);
-                gl_FragColor = vec4(finalColor, 0.65); // Opacidade sutil de escudo holográfico
-            }
-        `;
-
-        this.robotMaterial = new THREE.ShaderMaterial({
-            vertexShader,
-            fragmentShader,
-            uniforms: {
-                baseColor: { value: new THREE.Color(0x55625b) }, // Tom cinza industrial tecnológico
-                time: { value: 0 }
-            },
+        this.eyeMaterialLeft = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
             transparent: true,
-            depthWrite: true // Permite que objetos fiquem atrás/frente dele corretamente
+            opacity: 0.75,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        this.eyeMaterialRight = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            transparent: true,
+            opacity: 0.75,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
         });
 
-        // =========================================
-        // MATERIAIS DOS COMPONENTES FACIAIS
-        // =========================================
-        this.eyeMaterial = new THREE.MeshBasicMaterial({
-            color: 0xff3333,
-            transparent: false,
-            depthTest: true,
-            depthWrite: true
-        });
+        this.leftEye = new THREE.Mesh(eyeGeo, this.eyeMaterialLeft);
+        this.leftEye.position.set(-0.56, 0.08, 0.01);
 
-        this.mouthMaterial = new THREE.MeshBasicMaterial({
-            color: 0x000000,
-            transparent: false,
-            depthTest: true,
-            depthWrite: true
-        });
-
-        this.antennaTipMaterial = new THREE.MeshBasicMaterial({
-            color: 0xff3333
-        });
-
-        // =========================================
-        // CABEÇA (MÁSCARA)
-        // =========================================
-        const headGeo = new THREE.BoxGeometry(1.8, 1.6, 1.2);
-        const pos = headGeo.attributes.position;
-
-        for (let i = 0; i < pos.count; i++) {
-            let x = pos.getX(i);
-            let y = pos.getY(i);
-            x *= (1.0 + (y * 0.08)); // Topo sutilmente mais largo
-            pos.setX(i, x);
-        }
-
-        headGeo.computeVertexNormals();
-
-        this.head = new THREE.Mesh(headGeo, this.robotMaterial);
-        this.head.position.y = 0.5;
-        this.head.renderOrder = 1; // Camada base de renderização
-        this.robotGroup.add(this.head);
-
-        // =========================================
-        // OLHOS (SÓLIDOS)
-        // =========================================
-        const eyeGeo = new THREE.PlaneGeometry(0.38, 0.18);
-
-        this.leftEye = new THREE.Mesh(eyeGeo, this.eyeMaterial);
-        this.leftEye.position.set(-0.38, 0.65, 0.62); // Afastado para frente do plano do rosto
-        this.leftEye.rotation.z = -0.15;
-        this.leftEye.renderOrder = 2; // Força desenhar por cima do rosto
-
-        this.rightEye = new THREE.Mesh(eyeGeo, this.eyeMaterial.clone());
-        this.rightEye.position.set(0.38, 0.65, 0.62);
-        this.rightEye.rotation.z = 0.15;
-        this.rightEye.renderOrder = 2;
+        this.rightEye = new THREE.Mesh(eyeGeo, this.eyeMaterialRight);
+        this.rightEye.position.set(0.56, 0.08, 0.01);
 
         this.robotGroup.add(this.leftEye, this.rightEye);
 
         // =========================================
-        // BOCA DIGITAL REPOSICIONADA
+        // PONTAS DAS ANTENAS: Esferas que pulsam
+        // Posicionadas sobre as antenas da imagem
         // =========================================
-        const mouthGeo = new THREE.PlaneGeometry(0.42, 0.06);
+        const antennaTipGeo = new THREE.SphereGeometry(0.1, 16, 16);
+
+        this.antennaTipMaterialLeft = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            transparent: true,
+            opacity: 0.9
+        });
+        this.antennaTipMaterialRight = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            transparent: true,
+            opacity: 0.9
+        });
+
+        this.antennaTipLeft = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterialLeft);
+        this.antennaTipLeft.position.set(-0.62, 1.72, 0.01);
+
+        this.antennaTipRight = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterialRight);
+        this.antennaTipRight.position.set(0.62, 1.72, 0.01);
+
+        this.robotGroup.add(this.antennaTipLeft, this.antennaTipRight);
+
+        // =========================================
+        // BOCA: Plano que anima ao falar
+        // =========================================
+        const mouthGeo = new THREE.PlaneGeometry(0.45, 0.07);
+        this.mouthMaterial = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            transparent: true,
+            opacity: 0.0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
         this.mouth = new THREE.Mesh(mouthGeo, this.mouthMaterial);
-        this.mouth.position.set(0, 0.15, 0.62); // Trava o eixo Z para não sumir dentro da caixa
-        this.mouth.renderOrder = 2; // Garante que sobreponha o cinza da máscara
+        this.mouth.position.set(0, -0.58, 0.01);
         this.robotGroup.add(this.mouth);
-
-        // =========================================
-        // DUAS ANTENAS FIXAS
-        // =========================================
-        const antennaPoleGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.4, 8);
-        const antennaTipGeo = new THREE.SphereGeometry(0.08, 16, 16);
-
-        // Antena Esquerda
-        this.antennaLeft = new THREE.Group();
-        const poleL = new THREE.Mesh(antennaPoleGeo, this.robotMaterial);
-        poleL.position.y = 0.2;
-        const tipL = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterial);
-        tipL.position.y = 0.4;
-        this.antennaLeft.add(poleL, tipL);
-        this.antennaLeft.position.set(-0.4, 1.25, 0);
-        this.antennaLeft.rotation.z = 0.25;
-
-        // Antena Direita
-        this.antennaRight = new THREE.Group();
-        const poleR = new THREE.Mesh(antennaPoleGeo, this.robotMaterial);
-        poleR.position.y = 0.2;
-        const tipR = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterial.clone());
-        tipR.position.y = 0.4;
-        this.antennaRight.add(poleR, tipR);
-        this.antennaRight.position.set(0.4, 1.25, 0);
-        this.antennaRight.rotation.z = -0.25;
-
-        this.robotGroup.add(this.antennaLeft, this.antennaRight);
 
         this.scene.add(this.robotGroup);
     }
@@ -241,56 +165,34 @@ class HologramRobot {
     }
 
     setRobotState(state) {
-        // Trava de proteção contra atropelamento de rotas de WebSocket paralelos durante a fala ativa
         if (window.speechSynthesis && window.speechSynthesis.speaking && state === "idle") {
-            return; 
+            return;
         }
 
         this.currentState = state;
 
-        switch (state) {
-            case "idle":
-                this.leftEye.material.color.setHex(0x00ffff);
-                this.rightEye.material.color.setHex(0x00ffff);
-                this.antennaLeft.children[1].material.color.setHex(0x00ffff);
-                this.antennaRight.children[1].material.color.setHex(0x00ffff);
-                this.leftEye.material.opacity = 1.0;
-                this.rightEye.material.opacity = 1.0;
-                break;
+        const colors = {
+            idle:       0x00ffff,
+            speaking:   0xd880ff,
+            processing: 0xffaa00,
+            success:    0x00ff66,
+            error:      0xff3333
+        };
 
-            case "speaking":
-                this.leftEye.material.color.setHex(0xd880ff);
-                this.rightEye.material.color.setHex(0xd880ff);
-                this.antennaLeft.children[1].material.color.setHex(0xd880ff);
-                this.antennaRight.children[1].material.color.setHex(0xd880ff);
-                this.leftEye.material.opacity = 1.0;
-                this.rightEye.material.opacity = 1.0;
-                break;
+        const hex = colors[state] ?? 0x00ffff;
 
-            case "processing":
-                this.leftEye.material.color.setHex(0xffaa00);
-                this.rightEye.material.color.setHex(0xffaa00);
-                this.antennaLeft.children[1].material.color.setHex(0xffaa00);
-                this.antennaRight.children[1].material.color.setHex(0xffaa00);
-                break;
+        this.eyeMaterialLeft.color.setHex(hex);
+        this.eyeMaterialRight.color.setHex(hex);
+        this.antennaTipMaterialLeft.color.setHex(hex);
+        this.antennaTipMaterialRight.color.setHex(hex);
 
-            case "success":
-                this.leftEye.material.color.setHex(0x00ff66);
-                this.rightEye.material.color.setHex(0x00ff66);
-                this.antennaLeft.children[1].material.color.setHex(0x00ff66);
-                this.antennaRight.children[1].material.color.setHex(0x00ff66);
-                this.leftEye.material.opacity = 1.0;
-                this.rightEye.material.opacity = 1.0;
-                break;
+        this.eyeMaterialLeft.opacity = 0.75;
+        this.eyeMaterialRight.opacity = 0.75;
 
-            case "error":
-                this.leftEye.material.color.setHex(0xff3333);
-                this.rightEye.material.color.setHex(0xff3333);
-                this.antennaLeft.children[1].material.color.setHex(0xff3333);
-                this.antennaRight.children[1].material.color.setHex(0xff3333);
-                this.leftEye.material.opacity = 1.0;
-                this.rightEye.material.opacity = 1.0;
-                break;
+        if (state === "speaking") {
+            this.mouthMaterial.opacity = 0.8;
+        } else {
+            this.mouthMaterial.opacity = 0.0;
         }
     }
 
@@ -299,53 +201,35 @@ class HologramRobot {
 
         const animate = () => {
             requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
 
-            const elapsedTime = clock.getElapsedTime();
+            // Flutuação e rotação suave
+            this.robotGroup.position.y = Math.sin(t * 0.6) * 0.08;
+            this.robotGroup.rotation.y = Math.sin(t * 0.3) * 0.06;
+            this.robotGroup.rotation.x = Math.cos(t * 0.2) * 0.02;
 
-            this.robotMaterial.uniforms.time.value = elapsedTime;
+            // Partículas girando
+            this.particles.rotation.y = t * 0.05;
 
-            this.robotGroup.position.y = Math.sin(elapsedTime * 0.6) * 0.08;
-            this.robotGroup.rotation.y = Math.sin(elapsedTime * 0.3) * 0.06;
-            this.robotGroup.rotation.x = Math.cos(elapsedTime * 0.2) * 0.02;
+            // Pulso das antenas
+            const pulse = (Math.sin(t * 2.5) * 0.15) + 1;
+            this.antennaTipLeft.scale.set(pulse, pulse, pulse);
+            this.antennaTipRight.scale.set(pulse, pulse, pulse);
 
-            this.particles.rotation.y = elapsedTime * 0.05;
-
-            const antennaPulse = (Math.sin(elapsedTime * 2.5) * 0.15) + 1;
-            this.antennaLeft.children[1].scale.set(antennaPulse, antennaPulse, antennaPulse);
-            this.antennaRight.children[1].scale.set(antennaPulse, antennaPulse, antennaPulse);
-
-            // =====================================================
-            // ANIMAÇÃO CONTÍNUA DA BOCA ATUALIZANDO VIA RENDERING LOOP (FPS)
-            // =====================================================
-            if (this.currentState === "speaking") {
-                const speakFreq = elapsedTime * 22.0;
-                const mouthOpenY = (Math.abs(Math.sin(speakFreq)) * 5.0) + 1.0; 
-                const mouthOpenX = (Math.sin(speakFreq * 0.5) * 0.18) + 0.9;   
-                
-                this.mouth.scale.y = mouthOpenY;
-                this.mouth.scale.x = mouthOpenX;
-
-                this.robotGroup.position.y += Math.sin(elapsedTime * 8.0) * 0.015;
-            } else {
-                this.mouth.scale.y = 1.0;
-                const mouthAnim = (Math.sin(elapsedTime * 4.0) * 0.12) + 1;
-                this.mouth.scale.x = mouthAnim;
+            // Animação dos olhos por estado
+            if (this.currentState === "processing") {
+                const flash = (Math.sin(t * 14.0) * 0.5) + 0.5;
+                this.eyeMaterialLeft.opacity = flash * 0.85;
+                this.eyeMaterialRight.opacity = flash * 0.85;
             }
 
-            if (this.currentState === "processing") {
-                this.leftEye.material.transparent = true;
-                this.rightEye.material.transparent = true;
-                
-                const flash = (Math.sin(elapsedTime * 14.0) * 0.5) + 0.5;
-                this.leftEye.material.opacity = flash;
-                this.rightEye.material.opacity = flash;
-
-                this.robotGroup.position.y = Math.sin(elapsedTime * 2.5) * 0.05;
+            // Animação da boca ao falar
+            if (this.currentState === "speaking") {
+                const mouthScale = (Math.abs(Math.sin(t * 22.0)) * 3.0) + 1.0;
+                this.mouth.scale.y = mouthScale;
+                this.robotGroup.position.y += Math.sin(t * 8.0) * 0.015;
             } else {
-                if(this.leftEye.material.transparent) {
-                    this.leftEye.material.transparent = false;
-                    this.rightEye.material.transparent = false;
-                }
+                this.mouth.scale.y = 1.0;
             }
 
             this.renderer.render(this.scene, this.camera);
