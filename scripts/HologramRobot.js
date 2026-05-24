@@ -100,7 +100,8 @@ class HologramRobot {
                     // Flash de scanline aleatória
                     float scanFlash = step(0.93, rand(vec2(seed + 3.0, floor(uv.y * 18.0)))) * glitchIntensity * 0.6;
 
-                    gl_FragColor = vec4(r + scanFlash, g, b, 1.0);
+                    vec4 base = texture2D(map, uv);
+                    gl_FragColor = vec4(r + scanFlash, g, b, base.a);
                 } else {
                     gl_FragColor = texture2D(map, uv);
                 }
@@ -108,7 +109,7 @@ class HologramRobot {
         `;
 
         const textureLoader = new THREE.TextureLoader();
-        const faceTexture = textureLoader.load('/assets/robot-face.jpg');
+        const faceTexture = textureLoader.load('/assets/robot-face-bg.png');
 
         this.faceMaterial = new THREE.ShaderMaterial({
             uniforms: {
@@ -118,7 +119,8 @@ class HologramRobot {
             },
             vertexShader,
             fragmentShader,
-            transparent: false
+            transparent: true,
+            depthWrite: false
         });
 
         const facePlane = new THREE.PlaneGeometry(3.4, 3.4);
