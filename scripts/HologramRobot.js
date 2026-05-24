@@ -5,6 +5,13 @@ class HologramRobot {
         this.container = document.getElementById(containerId);
         this.currentState = "idle";
 
+        // Glitch timing
+        this.glitchActive = false;
+        this.glitchTimer = 0;
+        this.glitchInterval = 10.0;   // segundos entre glitches no modo normal
+        this.glitchDuration = 0;
+        this.glitchSeed = 0;
+
         this._initScene();
         this._initLights();
         this._createRobot();
@@ -48,24 +55,78 @@ class HologramRobot {
         this.robotGroup = new THREE.Group();
 
         // =========================================
-        // ROSTO: Imagem como textura em um plano
+        // SHADER DO ROSTO COM EFEITO GLITCH
         // =========================================
+        const vertexShader = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `;
+
+        const fragmentShader = `
+            uniform sampler2D map;
+            uniform float glitchIntensity;
+            uniform float seed;
+
+            varying vec2 vUv;
+
+            float rand(vec2 co) {
+                return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            }
+
+            void main() {
+                vec2 uv = vUv;
+
+                if (glitchIntensity > 0.0) {
+                    // Deslocamento horizontal em bandas aleatórias
+                    float bandHeight = 0.06 + rand(vec2(seed, 1.0)) * 0.08;
+                    float bandY = floor(uv.y / bandHeight) * bandHeight;
+                    float chance = rand(vec2(seed + 1.0, bandY));
+
+                    if (chance < glitchIntensity * 0.85) {
+                        float shift = (rand(vec2(seed + 2.0, bandY)) - 0.5) * 0.12 * glitchIntensity;
+                        uv.x = clamp(uv.x + shift, 0.0, 1.0);
+                    }
+
+                    // Aberração cromática (separa R, G, B)
+                    float aber = glitchIntensity * 0.025;
+                    float r = texture2D(map, clamp(uv + vec2(aber, 0.0), 0.0, 1.0)).r;
+                    float g = texture2D(map, uv).g;
+                    float b = texture2D(map, clamp(uv - vec2(aber, 0.0), 0.0, 1.0)).b;
+
+                    // Flash de scanline aleatória
+                    float scanFlash = step(0.93, rand(vec2(seed + 3.0, floor(uv.y * 18.0)))) * glitchIntensity * 0.6;
+
+                    gl_FragColor = vec4(r + scanFlash, g, b, 1.0);
+                } else {
+                    gl_FragColor = texture2D(map, uv);
+                }
+            }
+        `;
+
         const textureLoader = new THREE.TextureLoader();
         const faceTexture = textureLoader.load('/assets/robot-face.jpg');
 
-        const facePlane = new THREE.PlaneGeometry(3.4, 3.4);
-        const faceMaterial = new THREE.MeshBasicMaterial({
-            map: faceTexture,
+        this.faceMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                map:             { value: faceTexture },
+                glitchIntensity: { value: 0.0 },
+                seed:            { value: 0.0 }
+            },
+            vertexShader,
+            fragmentShader,
             transparent: false
         });
 
-        this.faceMesh = new THREE.Mesh(facePlane, faceMaterial);
+        const facePlane = new THREE.PlaneGeometry(3.4, 3.4);
+        this.faceMesh = new THREE.Mesh(facePlane, this.faceMaterial);
         this.faceMesh.position.set(0, 0.1, 0);
         this.robotGroup.add(this.faceMesh);
 
         // =========================================
-        // OLHOS: Planos coloridos sobrepostos na posição dos olhos da imagem
-        // Ajustados para coincidir com os olhos ciano da imagem
+        // OLHOS — sobreposição colorida com blending aditivo
         // =========================================
         const eyeGeo = new THREE.PlaneGeometry(0.32, 0.5);
 
@@ -93,21 +154,12 @@ class HologramRobot {
         this.robotGroup.add(this.leftEye, this.rightEye);
 
         // =========================================
-        // PONTAS DAS ANTENAS: Esferas que pulsam
-        // Posicionadas sobre as antenas da imagem
+        // PONTAS DAS ANTENAS pulsantes
         // =========================================
         const antennaTipGeo = new THREE.SphereGeometry(0.1, 16, 16);
 
-        this.antennaTipMaterialLeft = new THREE.MeshBasicMaterial({
-            color: 0x00ffff,
-            transparent: true,
-            opacity: 0.9
-        });
-        this.antennaTipMaterialRight = new THREE.MeshBasicMaterial({
-            color: 0x00ffff,
-            transparent: true,
-            opacity: 0.9
-        });
+        this.antennaTipMaterialLeft = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 });
+        this.antennaTipMaterialRight = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 });
 
         this.antennaTipLeft = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterialLeft);
         this.antennaTipLeft.position.set(-0.62, 1.72, 0.01);
@@ -118,7 +170,7 @@ class HologramRobot {
         this.robotGroup.add(this.antennaTipLeft, this.antennaTipRight);
 
         // =========================================
-        // BOCA: Plano que anima ao falar
+        // BOCA — anima ao falar
         // =========================================
         const mouthGeo = new THREE.PlaneGeometry(0.45, 0.07);
         this.mouthMaterial = new THREE.MeshBasicMaterial({
@@ -148,10 +200,7 @@ class HologramRobot {
             );
         }
 
-        particlesGeometry.setAttribute(
-            'position',
-            new THREE.Float32BufferAttribute(positions, 3)
-        );
+        particlesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
 
         const particlesMaterial = new THREE.PointsMaterial({
             color: 0x00ffff,
@@ -165,9 +214,7 @@ class HologramRobot {
     }
 
     setRobotState(state) {
-        if (window.speechSynthesis && window.speechSynthesis.speaking && state === "idle") {
-            return;
-        }
+        if (window.speechSynthesis && window.speechSynthesis.speaking && state === "idle") return;
 
         this.currentState = state;
 
@@ -180,56 +227,104 @@ class HologramRobot {
         };
 
         const hex = colors[state] ?? 0x00ffff;
-
         this.eyeMaterialLeft.color.setHex(hex);
         this.eyeMaterialRight.color.setHex(hex);
         this.antennaTipMaterialLeft.color.setHex(hex);
         this.antennaTipMaterialRight.color.setHex(hex);
-
         this.eyeMaterialLeft.opacity = 0.75;
         this.eyeMaterialRight.opacity = 0.75;
 
-        if (state === "speaking") {
-            this.mouthMaterial.opacity = 0.8;
+        this.mouthMaterial.opacity = state === "speaking" ? 0.8 : 0.0;
+
+        // Em erro: intervalo curto e glitch imediato
+        if (state === "error") {
+            this.glitchInterval = 1.5;
+            this._triggerGlitch(true);
         } else {
-            this.mouthMaterial.opacity = 0.0;
+            this.glitchInterval = 10.0;
         }
+    }
+
+    _triggerGlitch(isError = false) {
+        this.glitchActive = true;
+        this.glitchSeed = Math.random() * 100;
+        // Glitch de erro: mais longo e intenso; normal: rápido e leve
+        this.glitchDuration = isError
+            ? 0.35 + Math.random() * 0.4
+            : 0.18 + Math.random() * 0.2;
+        this.glitchTimer = 0;
     }
 
     _initAnimationLoop() {
         const clock = new THREE.Clock();
+        let lastDelta = 0;
 
         const animate = () => {
             requestAnimationFrame(animate);
             const t = clock.getElapsedTime();
+            const delta = t - lastDelta;
+            lastDelta = t;
 
             // Flutuação e rotação suave
             this.robotGroup.position.y = Math.sin(t * 0.6) * 0.08;
             this.robotGroup.rotation.y = Math.sin(t * 0.3) * 0.06;
             this.robotGroup.rotation.x = Math.cos(t * 0.2) * 0.02;
 
-            // Partículas girando
+            // Partículas
             this.particles.rotation.y = t * 0.05;
 
-            // Pulso das antenas
+            // Pulso antenas
             const pulse = (Math.sin(t * 2.5) * 0.15) + 1;
             this.antennaTipLeft.scale.set(pulse, pulse, pulse);
             this.antennaTipRight.scale.set(pulse, pulse, pulse);
 
-            // Animação dos olhos por estado
+            // Olhos — estado processing pisca
             if (this.currentState === "processing") {
                 const flash = (Math.sin(t * 14.0) * 0.5) + 0.5;
                 this.eyeMaterialLeft.opacity = flash * 0.85;
                 this.eyeMaterialRight.opacity = flash * 0.85;
             }
 
-            // Animação da boca ao falar
+            // Boca ao falar
             if (this.currentState === "speaking") {
-                const mouthScale = (Math.abs(Math.sin(t * 22.0)) * 3.0) + 1.0;
-                this.mouth.scale.y = mouthScale;
+                this.mouth.scale.y = (Math.abs(Math.sin(t * 22.0)) * 3.0) + 1.0;
                 this.robotGroup.position.y += Math.sin(t * 8.0) * 0.015;
             } else {
                 this.mouth.scale.y = 1.0;
+            }
+
+            // =============================================
+            // GLITCH — temporizador e ativação
+            // =============================================
+            this.glitchTimer += delta;
+
+            if (this.glitchActive) {
+                const progress = this.glitchTimer / this.glitchDuration;
+                const isError = this.currentState === "error";
+
+                // Intensidade: sobe rápido, desce suave
+                const intensity = isError
+                    ? Math.sin(progress * Math.PI) * 0.95
+                    : Math.sin(progress * Math.PI) * 0.45;
+
+                this.faceMaterial.uniforms.glitchIntensity.value = Math.max(0, intensity);
+                // Muda o seed durante o glitch pra parecer "pulando"
+                this.faceMaterial.uniforms.seed.value = this.glitchSeed + Math.floor(t * 20) * 0.1;
+
+                if (this.glitchTimer >= this.glitchDuration) {
+                    this.glitchActive = false;
+                    this.glitchTimer = 0;
+                    this.faceMaterial.uniforms.glitchIntensity.value = 0.0;
+                }
+            } else {
+                // Aguarda o intervalo e dispara novo glitch
+                const interval = this.currentState === "error"
+                    ? this.glitchInterval + (Math.random() * 0.5 - 0.25)
+                    : this.glitchInterval + (Math.random() * 2 - 1);
+
+                if (this.glitchTimer >= interval) {
+                    this._triggerGlitch(this.currentState === "error");
+                }
             }
 
             this.renderer.render(this.scene, this.camera);
