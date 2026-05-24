@@ -13,7 +13,12 @@ const logTerminal = document.getElementById("log-terminal");
 
 const phrases = {
   welcome: "Olá, operador! Eu sou o cérebro virtual do Optimus.",
-  diagnosis: "Iniciando autodiagnóstico. Conexão ativa.",
+  diagnosis: () => {
+    const conectado = ws && ws.readyState === WebSocket.OPEN;
+    return conectado
+      ? "Iniciando autodiagnóstico. Conexão ativa com o cérebro FastAPI."
+      : "Iniciando autodiagnóstico. Atenção: sem conexão com o cérebro. Operando em modo local.";
+  },
   mirror: "Espelho, espelho meu... existe alguma IA com código mais limpo do que eu?"
 };
 
@@ -109,7 +114,10 @@ function speakText(text) {
 }
 window.speakText = speakText;
 
-window.speakPhrase = (key) => { if (phrases[key]) speakText(phrases[key]); };
+window.speakPhrase = (key) => {
+  const phrase = phrases[key];
+  if (phrase) speakText(typeof phrase === 'function' ? phrase() : phrase);
+};
 window.speakCustomText = () => {
   const input = document.getElementById("voice-input");
   if (input.value.trim()) {
