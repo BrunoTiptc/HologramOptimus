@@ -16,6 +16,7 @@ class HologramRobot {
         this._initLights();
         this._createRobot();
         this._createParticles();
+        this._initAudio();
         this._initAnimationLoop();
 
         window.addEventListener('resize', () => this._onWindowResize());
@@ -245,6 +246,82 @@ class HologramRobot {
         }
     }
 
+    // =========================================
+    // ÁUDIO — som elétrico estilo Dragon Ball
+    // =========================================
+    _initAudio() {
+        this.audioCtx = null;
+        // Web Audio API exige interação do usuário antes de iniciar
+        const unlock = () => {
+            if (!this.audioCtx) {
+                this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        };
+        document.addEventListener('click', unlock, { once: false });
+        document.addEventListener('keydown', unlock, { once: false });
+    }
+
+    _playGlitchSound(isError = false) {
+        if (!this.audioCtx) return;
+
+        const intensity = isError ? 1.0 : 0.45;
+        const duration  = isError ? 0.38 : 0.18;
+        const now = this.audioCtx.currentTime;
+
+        // --- CRACKLE: ruído branco filtrado (faísca) ---
+        const sampleRate  = this.audioCtx.sampleRate;
+        const bufferSize  = Math.floor(sampleRate * duration);
+        const noiseBuffer = this.audioCtx.createBuffer(1, bufferSize, sampleRate);
+        const data        = noiseBuffer.getChannelData(0);
+
+        for (let i = 0; i < bufferSize; i++) {
+            // Rajadas intermitentes de ruído — padrão de choque elétrico
+            data[i] = Math.random() > 0.55 ? (Math.random() * 2 - 1) : 0;
+        }
+
+        const noise = this.audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const bandpass = this.audioCtx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 1800 + intensity * 1200;
+        bandpass.Q.value = 1.8;
+
+        const noiseGain = this.audioCtx.createGain();
+        noiseGain.gain.setValueAtTime(0, now);
+        noiseGain.gain.linearRampToValueAtTime(0.28 * intensity, now + 0.01);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(bandpass);
+        bandpass.connect(noiseGain);
+        noiseGain.connect(this.audioCtx.destination);
+        noise.start(now);
+
+        // --- BUZZ: oscilador que salta entre frequências (choque Dragon Ball) ---
+        const numBursts = isError ? 5 : 2;
+        for (let b = 0; b < numBursts; b++) {
+            const osc  = this.audioCtx.createOscillator();
+            const gain = this.audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            const baseFreq = 80 + Math.random() * 120;
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.linearRampToValueAtTime(baseFreq * (2 + Math.random()), now + duration * 0.5);
+
+            const start = now + (b / numBursts) * duration * 0.6;
+            const end   = start + duration / numBursts;
+
+            gain.gain.setValueAtTime(0, start);
+            gain.gain.linearRampToValueAtTime(0.18 * intensity, start + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, end);
+
+            osc.connect(gain);
+            gain.connect(this.audioCtx.destination);
+            osc.start(start);
+            osc.stop(end);
+        }
+    }
+
     _triggerGlitch(isError = false) {
         this.glitchActive = true;
         this.glitchSeed = Math.random() * 100;
@@ -253,6 +330,7 @@ class HologramRobot {
             ? 0.35 + Math.random() * 0.4
             : 0.18 + Math.random() * 0.2;
         this.glitchTimer = 0;
+        this._playGlitchSound(isError);
     }
 
     _initAnimationLoop() {
