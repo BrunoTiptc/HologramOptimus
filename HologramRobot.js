@@ -116,7 +116,6 @@ class HologramRobot {
         // =========================================
         // MATERIAIS DOS COMPONENTES FACIAIS
         // =========================================
-        // Olhos sólidos vermelhos de alta definição (Sem transparência para não oscilar)
         this.eyeMaterial = new THREE.MeshBasicMaterial({
             color: 0xff3333,
             transparent: false,
@@ -124,7 +123,6 @@ class HologramRobot {
             depthWrite: true
         });
 
-        // Boca preta sólida posicionada cirurgicamente à frente
         this.mouthMaterial = new THREE.MeshBasicMaterial({
             color: 0x000000,
             transparent: false,
@@ -243,6 +241,11 @@ class HologramRobot {
     }
 
     setRobotState(state) {
+        // Trava de proteção contra atropelamento de rotas de WebSocket paralelos durante a fala ativa
+        if (window.speechSynthesis && window.speechSynthesis.speaking && state === "idle") {
+            return; 
+        }
+
         this.currentState = state;
 
         switch (state) {
@@ -256,7 +259,6 @@ class HologramRobot {
                 break;
 
             case "speaking":
-                // Cor roxa tecnológica/magenta para estado de fala
                 this.leftEye.material.color.setHex(0xd880ff);
                 this.rightEye.material.color.setHex(0xd880ff);
                 this.antennaLeft.children[1].material.color.setHex(0xd880ff);
@@ -300,46 +302,37 @@ class HologramRobot {
 
             const elapsedTime = clock.getElapsedTime();
 
-            // Shader time
             this.robotMaterial.uniforms.time.value = elapsedTime;
 
-            // Movimento principal de flutuação
             this.robotGroup.position.y = Math.sin(elapsedTime * 0.6) * 0.08;
-
-            // Inclinação leve orgânica
             this.robotGroup.rotation.y = Math.sin(elapsedTime * 0.3) * 0.06;
             this.robotGroup.rotation.x = Math.cos(elapsedTime * 0.2) * 0.02;
 
-            // Partículas orbitando
             this.particles.rotation.y = elapsedTime * 0.05;
 
-            // Antenas pulsando sincronizadas através dos nós de ponta (children[1])
             const antennaPulse = (Math.sin(elapsedTime * 2.5) * 0.15) + 1;
             this.antennaLeft.children[1].scale.set(antennaPulse, antennaPulse, antennaPulse);
             this.antennaRight.children[1].scale.set(antennaPulse, antennaPulse, antennaPulse);
 
-            // Boca animando conforme o estado
+            // =====================================================
+            // ANIMAÇÃO CONTÍNUA DA BOCA ATUALIZANDO VIA RENDERING LOOP (FPS)
+            // =====================================================
             if (this.currentState === "speaking") {
-                // Animação orgânica de fala (abrindo e fechando rápido no eixo Y e X)
                 const speakFreq = elapsedTime * 22.0;
-                const mouthOpenY = (Math.abs(Math.sin(speakFreq)) * 5.0) + 1.0; // Varia bastante a altura
-                const mouthOpenX = (Math.sin(speakFreq * 0.5) * 0.18) + 0.9;   // Modulação suave de largura
+                const mouthOpenY = (Math.abs(Math.sin(speakFreq)) * 5.0) + 1.0; 
+                const mouthOpenX = (Math.sin(speakFreq * 0.5) * 0.18) + 0.9;   
                 
                 this.mouth.scale.y = mouthOpenY;
                 this.mouth.scale.x = mouthOpenX;
 
-                // Pequeno tremor orgânico na cabeça durante a fala
                 this.robotGroup.position.y += Math.sin(elapsedTime * 8.0) * 0.015;
             } else {
-                // Respiração padrão (apenas pulsação horizontal suave)
                 this.mouth.scale.y = 1.0;
                 const mouthAnim = (Math.sin(elapsedTime * 4.0) * 0.12) + 1;
                 this.mouth.scale.x = mouthAnim;
             }
 
-            // Comportamento do estado PROCESSING (Piscar de olhos)
             if (this.currentState === "processing") {
-                // Altera temporariamente a opacidade para piscar rápido
                 this.leftEye.material.transparent = true;
                 this.rightEye.material.transparent = true;
                 
@@ -349,7 +342,6 @@ class HologramRobot {
 
                 this.robotGroup.position.y = Math.sin(elapsedTime * 2.5) * 0.05;
             } else {
-                // Garante solidez total fora do modo de processamento
                 if(this.leftEye.material.transparent) {
                     this.leftEye.material.transparent = false;
                     this.rightEye.material.transparent = false;
