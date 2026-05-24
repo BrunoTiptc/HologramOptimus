@@ -123,54 +123,59 @@ class HologramRobot {
             depthWrite: false
         });
 
-        const facePlane = new THREE.PlaneGeometry(3.4, 3.4);
+        const facePlane = new THREE.PlaneGeometry(2.4, 2.4);
         this.faceMesh = new THREE.Mesh(facePlane, this.faceMaterial);
-        this.faceMesh.position.set(0, 0.1, 0);
+        this.faceMesh.position.set(0, 0.0, 0);
         this.robotGroup.add(this.faceMesh);
 
         // =========================================
-        // OLHOS — sobreposição colorida com blending aditivo
+        // OLHOS — brilho oval suave (sem quadrado visível)
         // =========================================
-        const eyeGeo = new THREE.PlaneGeometry(0.32, 0.5);
+        const eyeGlowVert = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `;
+        const eyeGlowFrag = `
+            uniform vec3 glowColor;
+            uniform float glowOpacity;
+            varying vec2 vUv;
+            void main() {
+                vec2 c = vUv - vec2(0.5);
+                c.x *= 0.7; // oval horizontal
+                float glow = exp(-dot(c, c) * 18.0);
+                gl_FragColor = vec4(glowColor, glow * glowOpacity);
+            }
+        `;
 
-        this.eyeMaterialLeft = new THREE.MeshBasicMaterial({
-            color: 0x00ffff,
+        const eyeGeo = new THREE.PlaneGeometry(0.38, 0.38);
+
+        this.eyeMaterialLeft = new THREE.ShaderMaterial({
+            uniforms: { glowColor: { value: new THREE.Color(0x00ffff) }, glowOpacity: { value: 0.9 } },
+            vertexShader: eyeGlowVert,
+            fragmentShader: eyeGlowFrag,
             transparent: true,
-            opacity: 0.75,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         });
-        this.eyeMaterialRight = new THREE.MeshBasicMaterial({
-            color: 0x00ffff,
+        this.eyeMaterialRight = new THREE.ShaderMaterial({
+            uniforms: { glowColor: { value: new THREE.Color(0x00ffff) }, glowOpacity: { value: 0.9 } },
+            vertexShader: eyeGlowVert,
+            fragmentShader: eyeGlowFrag,
             transparent: true,
-            opacity: 0.75,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         });
 
         this.leftEye = new THREE.Mesh(eyeGeo, this.eyeMaterialLeft);
-        this.leftEye.position.set(-0.56, 0.08, 0.01);
+        this.leftEye.position.set(-0.39, 0.06, 0.01);
 
         this.rightEye = new THREE.Mesh(eyeGeo, this.eyeMaterialRight);
-        this.rightEye.position.set(0.56, 0.08, 0.01);
+        this.rightEye.position.set(0.39, 0.06, 0.01);
 
         this.robotGroup.add(this.leftEye, this.rightEye);
-
-        // =========================================
-        // PONTAS DAS ANTENAS pulsantes
-        // =========================================
-        const antennaTipGeo = new THREE.SphereGeometry(0.1, 16, 16);
-
-        this.antennaTipMaterialLeft = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 });
-        this.antennaTipMaterialRight = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 });
-
-        this.antennaTipLeft = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterialLeft);
-        this.antennaTipLeft.position.set(-0.62, 1.72, 0.01);
-
-        this.antennaTipRight = new THREE.Mesh(antennaTipGeo, this.antennaTipMaterialRight);
-        this.antennaTipRight.position.set(0.62, 1.72, 0.01);
-
-        this.robotGroup.add(this.antennaTipLeft, this.antennaTipRight);
 
         // =========================================
         // BOCA — anima ao falar
@@ -230,12 +235,10 @@ class HologramRobot {
         };
 
         const hex = colors[state] ?? 0x00ffff;
-        this.eyeMaterialLeft.color.setHex(hex);
-        this.eyeMaterialRight.color.setHex(hex);
-        this.antennaTipMaterialLeft.color.setHex(hex);
-        this.antennaTipMaterialRight.color.setHex(hex);
-        this.eyeMaterialLeft.opacity = 0.75;
-        this.eyeMaterialRight.opacity = 0.75;
+        this.eyeMaterialLeft.uniforms.glowColor.value.setHex(hex);
+        this.eyeMaterialRight.uniforms.glowColor.value.setHex(hex);
+        this.eyeMaterialLeft.uniforms.glowOpacity.value = 0.9;
+        this.eyeMaterialRight.uniforms.glowOpacity.value = 0.9;
 
         this.mouthMaterial.opacity = state === "speaking" ? 0.8 : 0.0;
 
@@ -353,16 +356,11 @@ class HologramRobot {
             // Partículas
             this.particles.rotation.y = t * 0.05;
 
-            // Pulso antenas
-            const pulse = (Math.sin(t * 2.5) * 0.15) + 1;
-            this.antennaTipLeft.scale.set(pulse, pulse, pulse);
-            this.antennaTipRight.scale.set(pulse, pulse, pulse);
-
             // Olhos — estado processing pisca
             if (this.currentState === "processing") {
                 const flash = (Math.sin(t * 14.0) * 0.5) + 0.5;
-                this.eyeMaterialLeft.opacity = flash * 0.85;
-                this.eyeMaterialRight.opacity = flash * 0.85;
+                this.eyeMaterialLeft.uniforms.glowOpacity.value = flash * 0.95;
+                this.eyeMaterialRight.uniforms.glowOpacity.value = flash * 0.95;
             }
 
             // Boca ao falar
