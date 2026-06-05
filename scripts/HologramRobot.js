@@ -8,7 +8,7 @@ class HologramRobot {
         // Glitch timing
         this.glitchActive = false;
         this.glitchTimer = 0;
-        this.glitchInterval = 10.0;   // segundos entre glitches no modo normal
+        this.glitchInterval = 4.0;    // segundos entre glitches no modo normal
         this.glitchDuration = 0;
         this.glitchSeed = 0;
 
@@ -244,10 +244,10 @@ class HologramRobot {
 
         // Em erro: intervalo curto e glitch imediato
         if (state === "error") {
-            this.glitchInterval = 1.5;
+            this.glitchInterval = 0.8;
             this._triggerGlitch(true);
         } else {
-            this.glitchInterval = 10.0;
+            this.glitchInterval = 4.0;
         }
     }
 
@@ -332,8 +332,8 @@ class HologramRobot {
         this.glitchSeed = Math.random() * 100;
         // Glitch de erro: mais longo e intenso; normal: rápido e leve
         this.glitchDuration = isError
-            ? 0.35 + Math.random() * 0.4
-            : 0.18 + Math.random() * 0.2;
+            ? 0.7 + Math.random() * 0.5
+            : 0.45 + Math.random() * 0.35;
         this.glitchTimer = 0;
         this._playGlitchSound(isError);
     }
