@@ -263,6 +263,9 @@ class HologramRobot {
         this.container.style.opacity = '0';
         this.container.style.transition = 'opacity 1.2s ease';
 
+        // Som de boot imediato (sub-grave → sweep → beeps)
+        this._playBootSound();
+
         // Fase 1 (1.8s): overlay ainda visível, Three.js já carregando
         setTimeout(() => {
             this.container.style.opacity = '1';
@@ -303,14 +306,111 @@ class HologramRobot {
 
     _initAudio() {
         this.audioCtx = null;
-        // Web Audio API exige interação do usuário antes de iniciar
+        this._bootSoundPlayed = false;
+
+        // Tenta criar AudioContext imediatamente (funciona se veio de navegação com clique)
+        try {
+            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (this.audioCtx.state === 'suspended') {
+                this.audioCtx.resume();
+            }
+        } catch (e) {
+            this.audioCtx = null;
+        }
+
+        // Fallback: destrava no primeiro click/tecla (caso autoplay seja bloqueado)
         const unlock = () => {
             if (!this.audioCtx) {
                 this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } else if (this.audioCtx.state === 'suspended') {
+                this.audioCtx.resume();
             }
         };
         document.addEventListener('click', unlock, { once: false });
         document.addEventListener('keydown', unlock, { once: false });
+    }
+
+    _playBootSound() {
+        if (!this.audioCtx) return;
+        const ctx = this.audioCtx;
+        const now = ctx.currentTime;
+
+        // --- FASE 1 (0–0.6s): Sub-grave pulsando — máquina acordando ---
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(40, now);
+        sub.frequency.linearRampToValueAtTime(90, now + 0.6);
+        subGain.gain.setValueAtTime(0, now);
+        subGain.gain.linearRampToValueAtTime(0.35, now + 0.15);
+        subGain.gain.linearRampToValueAtTime(0.0, now + 0.6);
+        sub.connect(subGain);
+        subGain.connect(ctx.destination);
+        sub.start(now);
+        sub.stop(now + 0.65);
+
+        // --- FASE 2 (0.3–1.4s): Sweep eletrônico subindo (power-up) ---
+        const sweep = ctx.createOscillator();
+        const sweepGain = ctx.createGain();
+        sweep.type = 'sawtooth';
+        sweep.frequency.setValueAtTime(80, now + 0.3);
+        sweep.frequency.exponentialRampToValueAtTime(1200, now + 1.4);
+        sweepGain.gain.setValueAtTime(0, now + 0.3);
+        sweepGain.gain.linearRampToValueAtTime(0.12, now + 0.5);
+        sweepGain.gain.linearRampToValueAtTime(0.08, now + 1.2);
+        sweepGain.gain.linearRampToValueAtTime(0.0, now + 1.5);
+
+        // Filtro passa-baixa pra suavizar o dente-de-serra
+        const sweepFilter = ctx.createBiquadFilter();
+        sweepFilter.type = 'lowpass';
+        sweepFilter.frequency.setValueAtTime(600, now + 0.3);
+        sweepFilter.frequency.exponentialRampToValueAtTime(3000, now + 1.4);
+        sweep.connect(sweepFilter);
+        sweepFilter.connect(sweepGain);
+        sweepGain.connect(ctx.destination);
+        sweep.start(now + 0.3);
+        sweep.stop(now + 1.55);
+
+        // --- FASE 3 (1.0–1.6s): Estática de inicialização ---
+        const sampleRate = ctx.sampleRate;
+        const bufSz = Math.floor(sampleRate * 0.55);
+        const buf = ctx.createBuffer(1, bufSz, sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bufSz; i++) {
+            d[i] = (Math.random() * 2 - 1) * (Math.random() > 0.6 ? 1 : 0.1);
+        }
+        const static_ = ctx.createBufferSource();
+        static_.buffer = buf;
+        const staticFilter = ctx.createBiquadFilter();
+        staticFilter.type = 'bandpass';
+        staticFilter.frequency.value = 2400;
+        staticFilter.Q.value = 0.8;
+        const staticGain = ctx.createGain();
+        staticGain.gain.setValueAtTime(0, now + 1.0);
+        staticGain.gain.linearRampToValueAtTime(0.18, now + 1.1);
+        staticGain.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+        static_.connect(staticFilter);
+        staticFilter.connect(staticGain);
+        staticGain.connect(ctx.destination);
+        static_.start(now + 1.0);
+
+        // --- FASE 4 (1.7s / 1.95s): Dois beeps de confirmação ---
+        const beepFreqs = [880, 1320];
+        const beepTimes = [1.7, 1.95];
+        beepFreqs.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const t = now + beepTimes[i];
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.22, t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.2);
+        });
     }
 
     _playGlitchSound(isError = false) {
