@@ -132,83 +132,6 @@ class HologramRobot {
         this.faceMesh.position.set(0, 0.0, 0);
         this.robotGroup.add(this.faceMesh);
 
-        // =========================================
-        // AURA ELÉTRICA — corona nas bordas estilo Dragon Ball
-        // =========================================
-        const auraVert = `
-            varying vec2 vUv;
-            void main() {
-                vUv = uv;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `;
-        const auraFrag = `
-            uniform vec3 auraColor;
-            uniform float auraIntensity;
-            uniform float time;
-            uniform float auraSeed;
-
-            varying vec2 vUv;
-
-            float rand(vec2 co) {
-                return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
-            }
-
-            void main() {
-                // Coordenadas centradas em -1..1
-                vec2 c = (vUv - 0.5) * 2.0;
-
-                // Ângulo e distância do centro
-                float angle = atan(c.y, c.x);
-                float dist  = length(c);
-
-                // Raio da cabeça do robô (~0.78 do espaço normalizado)
-                float headRadius = 0.78;
-                float ringWidth  = 0.22;
-
-                // Só renderiza na faixa da coroa circular
-                float d = abs(dist - headRadius);
-                if (d > ringWidth) discard;
-
-                // Ruído elétrico ao longo do anel (varia pelo ângulo e tempo)
-                float n1 = sin(angle * 18.0 + time * 8.0 + auraSeed) * 0.5 + 0.5;
-                float n2 = sin(angle * 11.0 - time * 5.5 + auraSeed * 1.7) * 0.5 + 0.5;
-                float n3 = rand(vec2(floor(angle * 12.0 + auraSeed), floor(time * 16.0)));
-                float electric = max(n1 * n2, n3 * 0.55);
-
-                // Falloff: mais brilhante no raio exato da cabeça, apaga pra fora e pra dentro
-                float falloff = pow(1.0 - (d / ringWidth), 0.7);
-
-                float alpha = electric * falloff * auraIntensity * 1.3;
-                if (alpha < 0.01) discard;
-
-                // Faíscas pontuais ao longo do anel
-                float spark = step(0.91, rand(vec2(floor(angle * 30.0 + auraSeed), floor(time * 20.0))));
-                alpha += spark * falloff * auraIntensity * 0.6;
-
-                gl_FragColor = vec4(auraColor + vec3(spark * 0.35), min(alpha, 1.0));
-            }
-        `;
-
-        this.auraMaterial = new THREE.ShaderMaterial({
-            uniforms: {
-                auraColor:     { value: new THREE.Color(0x00ffff) },
-                auraIntensity: { value: 0.0 },
-                time:          { value: 0.0 },
-                auraSeed:      { value: 0.0 }
-            },
-            vertexShader:  auraVert,
-            fragmentShader: auraFrag,
-            transparent: true,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            side: THREE.DoubleSide
-        });
-
-        const auraPlane = new THREE.PlaneGeometry(2.85, 2.85);
-        this.auraMesh = new THREE.Mesh(auraPlane, this.auraMaterial);
-        this.auraMesh.position.set(0, 0.0, -0.01);
-        this.robotGroup.add(this.auraMesh);
 
         // =========================================
         // OLHOS — brilho oval suave (sem quadrado visível)
@@ -321,8 +244,6 @@ class HologramRobot {
         this.eyeMaterialRight.uniforms.glowColor.value.setHex(hex);
         this.eyeMaterialLeft.uniforms.glowOpacity.value = 0.9;
         this.eyeMaterialRight.uniforms.glowOpacity.value = 0.9;
-        this.auraMaterial.uniforms.auraColor.value.setHex(hex);
-
         this.mouthMaterial.opacity = state === "speaking" ? 0.8 : 0.0;
 
         // Em erro: intervalo curto e glitch imediato
@@ -358,7 +279,6 @@ class HologramRobot {
             this.glitchDuration = 0.9;
             this.glitchTimer = 0;
             this.glitchActive = true;
-            this.auraMaterial.uniforms.auraColor.value.setHex(0x00ffff);
             this._playGlitchSound(true);
         }, 2800);
 
@@ -515,16 +435,10 @@ class HologramRobot {
                 this.faceMaterial.uniforms.glitchIntensity.value = Math.max(0, intensity);
                 this.faceMaterial.uniforms.seed.value = this.glitchSeed + Math.floor(t * 20) * 0.1;
 
-                // Aura elétrica acompanha o glitch
-                this.auraMaterial.uniforms.auraIntensity.value = Math.max(0, intensity);
-                this.auraMaterial.uniforms.time.value = t;
-                this.auraMaterial.uniforms.auraSeed.value = this.glitchSeed;
-
                 if (this.glitchTimer >= this.glitchDuration) {
                     this.glitchActive = false;
                     this.glitchTimer = 0;
                     this.faceMaterial.uniforms.glitchIntensity.value = 0.0;
-                    this.auraMaterial.uniforms.auraIntensity.value = 0.0;
                 }
             } else {
                 // Aguarda o intervalo e dispara novo glitch
