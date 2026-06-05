@@ -12,12 +12,16 @@ class HologramRobot {
         this.glitchDuration = 0;
         this.glitchSeed = 0;
 
+        this.booting = true;
+        this.bootTimer = 0;
+
         this._initScene();
         this._initLights();
         this._createRobot();
         this._createParticles();
         this._initAudio();
         this._initAnimationLoop();
+        this._bootSequence();
 
         window.addEventListener('resize', () => this._onWindowResize());
     }
@@ -333,6 +337,50 @@ class HologramRobot {
     // =========================================
     // ÁUDIO — som elétrico estilo Dragon Ball
     // =========================================
+    _bootSequence() {
+        // Começa invisível
+        this.container.style.opacity = '0';
+        this.container.style.transition = 'opacity 1.2s ease';
+
+        // Fase 1 (1.8s): overlay ainda visível, Three.js já carregando
+        setTimeout(() => {
+            this.container.style.opacity = '1';
+        }, 1800);
+
+        // Fase 2 (2.2s): primeiro glitch de boot
+        setTimeout(() => {
+            this._triggerGlitch(false);
+        }, 2200);
+
+        // Fase 3 (2.8s): glitch forte de "inicialização"
+        setTimeout(() => {
+            this.glitchSeed = Math.random() * 100;
+            this.glitchDuration = 0.9;
+            this.glitchTimer = 0;
+            this.glitchActive = true;
+            this.auraMaterial.uniforms.auraColor.value.setHex(0x00ffff);
+            this._playGlitchSound(true);
+        }, 2800);
+
+        // Fase 4 (4s): olhos piscam e ficam estáveis
+        setTimeout(() => {
+            this.eyeMaterialLeft.uniforms.glowOpacity.value = 0;
+            this.eyeMaterialRight.uniforms.glowOpacity.value = 0;
+            setTimeout(() => {
+                this.eyeMaterialLeft.uniforms.glowOpacity.value = 0.9;
+                this.eyeMaterialRight.uniforms.glowOpacity.value = 0.9;
+            }, 150);
+            this.booting = false;
+        }, 4000);
+
+        // Overlay de boot some
+        const overlay = document.getElementById('boot-overlay');
+        if (overlay) {
+            setTimeout(() => overlay.classList.add('fade-out'), 2000);
+            setTimeout(() => overlay.classList.add('hidden'), 2900);
+        }
+    }
+
     _initAudio() {
         this.audioCtx = null;
         // Web Audio API exige interação do usuário antes de iniciar
