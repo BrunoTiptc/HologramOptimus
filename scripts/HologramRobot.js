@@ -151,33 +151,38 @@ class HologramRobot {
             }
 
             void main() {
-                vec2 uv = vUv;
+                // Coordenadas centradas em -1..1
+                vec2 c = (vUv - 0.5) * 2.0;
 
-                // Distância das bordas (0 na borda, 1 no centro)
-                float edgeX = min(uv.x, 1.0 - uv.x) * 2.0;
-                float edgeY = min(uv.y, 1.0 - uv.y) * 2.0;
-                float edge  = min(edgeX, edgeY);
+                // Ângulo e distância do centro
+                float angle = atan(c.y, c.x);
+                float dist  = length(c);
 
-                float borderWidth = 0.18;
-                if (edge > borderWidth) discard;
+                // Raio da cabeça do robô (~0.78 do espaço normalizado)
+                float headRadius = 0.78;
+                float ringWidth  = 0.22;
 
-                // Ruído elétrico ao longo da borda
-                float n1 = sin(uv.y * 32.0 + time * 9.0 + auraSeed) * 0.5 + 0.5;
-                float n2 = sin(uv.x * 28.0 - time * 7.0 + auraSeed * 1.4) * 0.5 + 0.5;
-                float n3 = rand(vec2(floor(uv.y * 22.0), floor(time * 18.0 + auraSeed)));
-                float electric = max(n1 * n2, n3 * 0.6);
+                // Só renderiza na faixa da coroa circular
+                float d = abs(dist - headRadius);
+                if (d > ringWidth) discard;
 
-                // Falloff da borda pra dentro
-                float falloff = pow(1.0 - (edge / borderWidth), 0.6);
+                // Ruído elétrico ao longo do anel (varia pelo ângulo e tempo)
+                float n1 = sin(angle * 18.0 + time * 8.0 + auraSeed) * 0.5 + 0.5;
+                float n2 = sin(angle * 11.0 - time * 5.5 + auraSeed * 1.7) * 0.5 + 0.5;
+                float n3 = rand(vec2(floor(angle * 12.0 + auraSeed), floor(time * 16.0)));
+                float electric = max(n1 * n2, n3 * 0.55);
 
-                float alpha = electric * falloff * auraIntensity * 1.2;
-                if (alpha < 0.015) discard;
+                // Falloff: mais brilhante no raio exato da cabeça, apaga pra fora e pra dentro
+                float falloff = pow(1.0 - (d / ringWidth), 0.7);
 
-                // Segundo passe: faíscas aleatórias pontuais
-                float spark = step(0.92, rand(vec2(floor(uv.x * 40.0 + auraSeed), floor(uv.y * 40.0))));
-                alpha += spark * falloff * auraIntensity * 0.5;
+                float alpha = electric * falloff * auraIntensity * 1.3;
+                if (alpha < 0.01) discard;
 
-                gl_FragColor = vec4(auraColor + vec3(spark * 0.4), min(alpha, 1.0));
+                // Faíscas pontuais ao longo do anel
+                float spark = step(0.91, rand(vec2(floor(angle * 30.0 + auraSeed), floor(time * 20.0))));
+                alpha += spark * falloff * auraIntensity * 0.6;
+
+                gl_FragColor = vec4(auraColor + vec3(spark * 0.35), min(alpha, 1.0));
             }
         `;
 
