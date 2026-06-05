@@ -129,6 +129,79 @@ class HologramRobot {
         this.robotGroup.add(this.faceMesh);
 
         // =========================================
+        // AURA ELÉTRICA — corona nas bordas estilo Dragon Ball
+        // =========================================
+        const auraVert = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `;
+        const auraFrag = `
+            uniform vec3 auraColor;
+            uniform float auraIntensity;
+            uniform float time;
+            uniform float auraSeed;
+
+            varying vec2 vUv;
+
+            float rand(vec2 co) {
+                return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            }
+
+            void main() {
+                vec2 uv = vUv;
+
+                // Distância das bordas (0 na borda, 1 no centro)
+                float edgeX = min(uv.x, 1.0 - uv.x) * 2.0;
+                float edgeY = min(uv.y, 1.0 - uv.y) * 2.0;
+                float edge  = min(edgeX, edgeY);
+
+                float borderWidth = 0.18;
+                if (edge > borderWidth) discard;
+
+                // Ruído elétrico ao longo da borda
+                float n1 = sin(uv.y * 32.0 + time * 9.0 + auraSeed) * 0.5 + 0.5;
+                float n2 = sin(uv.x * 28.0 - time * 7.0 + auraSeed * 1.4) * 0.5 + 0.5;
+                float n3 = rand(vec2(floor(uv.y * 22.0), floor(time * 18.0 + auraSeed)));
+                float electric = max(n1 * n2, n3 * 0.6);
+
+                // Falloff da borda pra dentro
+                float falloff = pow(1.0 - (edge / borderWidth), 0.6);
+
+                float alpha = electric * falloff * auraIntensity * 1.2;
+                if (alpha < 0.015) discard;
+
+                // Segundo passe: faíscas aleatórias pontuais
+                float spark = step(0.92, rand(vec2(floor(uv.x * 40.0 + auraSeed), floor(uv.y * 40.0))));
+                alpha += spark * falloff * auraIntensity * 0.5;
+
+                gl_FragColor = vec4(auraColor + vec3(spark * 0.4), min(alpha, 1.0));
+            }
+        `;
+
+        this.auraMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                auraColor:     { value: new THREE.Color(0x00ffff) },
+                auraIntensity: { value: 0.0 },
+                time:          { value: 0.0 },
+                auraSeed:      { value: 0.0 }
+            },
+            vertexShader:  auraVert,
+            fragmentShader: auraFrag,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+
+        const auraPlane = new THREE.PlaneGeometry(2.85, 2.85);
+        this.auraMesh = new THREE.Mesh(auraPlane, this.auraMaterial);
+        this.auraMesh.position.set(0, 0.0, -0.01);
+        this.robotGroup.add(this.auraMesh);
+
+        // =========================================
         // OLHOS — brilho oval suave (sem quadrado visível)
         // =========================================
         const eyeGlowVert = `
@@ -239,6 +312,7 @@ class HologramRobot {
         this.eyeMaterialRight.uniforms.glowColor.value.setHex(hex);
         this.eyeMaterialLeft.uniforms.glowOpacity.value = 0.9;
         this.eyeMaterialRight.uniforms.glowOpacity.value = 0.9;
+        this.auraMaterial.uniforms.auraColor.value.setHex(hex);
 
         this.mouthMaterial.opacity = state === "speaking" ? 0.8 : 0.0;
 
@@ -386,13 +460,18 @@ class HologramRobot {
                     : Math.sin(progress * Math.PI) * 0.45;
 
                 this.faceMaterial.uniforms.glitchIntensity.value = Math.max(0, intensity);
-                // Muda o seed durante o glitch pra parecer "pulando"
                 this.faceMaterial.uniforms.seed.value = this.glitchSeed + Math.floor(t * 20) * 0.1;
+
+                // Aura elétrica acompanha o glitch
+                this.auraMaterial.uniforms.auraIntensity.value = Math.max(0, intensity);
+                this.auraMaterial.uniforms.time.value = t;
+                this.auraMaterial.uniforms.auraSeed.value = this.glitchSeed;
 
                 if (this.glitchTimer >= this.glitchDuration) {
                     this.glitchActive = false;
                     this.glitchTimer = 0;
                     this.faceMaterial.uniforms.glitchIntensity.value = 0.0;
+                    this.auraMaterial.uniforms.auraIntensity.value = 0.0;
                 }
             } else {
                 // Aguarda o intervalo e dispara novo glitch
