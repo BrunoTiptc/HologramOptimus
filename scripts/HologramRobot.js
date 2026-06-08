@@ -8,7 +8,7 @@ class HologramRobot {
         // Glitch timing
         this.glitchActive = false;
         this.glitchTimer = 0;
-        this.glitchInterval = 4.0;    // segundos entre glitches no modo normal
+        this.glitchInterval = 12.0;   // segundos entre glitches no modo normal
         this.glitchDuration = 0;
         this.glitchSeed = 0;
 
@@ -248,10 +248,10 @@ class HologramRobot {
 
         // Em erro: intervalo curto e glitch imediato
         if (state === "error") {
-            this.glitchInterval = 0.8;
+            this.glitchInterval = 3.0;
             this._triggerGlitch(true);
         } else {
-            this.glitchInterval = 4.0;
+            this.glitchInterval = 12.0;
         }
     }
 

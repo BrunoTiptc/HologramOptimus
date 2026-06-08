@@ -84,8 +84,8 @@ function _runBootLog() {
 }
 _runBootLog();
 
-// ── Boas-vindas automático após boot (4.5s) ───────────────────────────────────
-setTimeout(() => { window.speakPhrase('welcome'); }, 4500);
+// ── Boas-vindas automático após boot (6s — depois que tudo assentou) ──────────
+setTimeout(() => { window.speakPhrase('welcome'); }, 6000);
 
 // ── WebSocket ─────────────────────────────────────────────────────────────────
 function connectWebSocket() {
