@@ -19,17 +19,70 @@
     <div>RENDER.MODE: WEBGL 3D</div>
   </div>
 
-  <!-- Status de conexão — sutil, canto inferior esquerdo acima do sci-decor -->
+  <!-- Status de conexão sutil — canto inferior esquerdo -->
   <div class="holo-conn-status">
     <span class="dot dot-disconnected" id="conn-dot"></span>
     <span class="holo-conn-text" id="conn-text">Desconectado</span>
   </div>
 
-  <!-- Botão do painel — centralizado no fundo -->
-  <a href="panel.html" class="panel-btn" title="Abrir Painel de Controle">
+  <!-- Botão do painel — abre gaveta, centralizado no fundo -->
+  <button class="panel-btn" onclick="togglePanel()" title="Abrir Painel de Controle">
     <span class="panel-btn-icon">⚙️</span>
     <span class="panel-btn-label">PAINEL</span>
-  </a>
+  </button>
+
+  <!-- Gaveta do painel -->
+  <div class="panel-drawer" id="panel-drawer">
+    <div class="panel-drawer-bar">
+      <div class="panel-drawer-pill"></div>
+      <span class="panel-drawer-title">⚙️ PAINEL DE CONTROLE</span>
+      <button class="panel-drawer-close" onclick="togglePanel()">✕</button>
+    </div>
+
+    <div class="panel-drawer-body">
+      <div class="drawer-status-grid">
+        <div class="drawer-status-card">
+          <div class="drawer-status-label">Cérebro FastAPI</div>
+          <div class="drawer-status-value" id="drawer-brain-status">
+            <span class="dot dot-disconnected" id="drawer-conn-dot"></span>
+            <span id="drawer-conn-text">Desconectado</span>
+          </div>
+        </div>
+        <div class="drawer-status-card">
+          <div class="drawer-status-label">Estado Visual</div>
+          <div class="drawer-status-value state-error" id="drawer-hologram-state">OFFLINE</div>
+        </div>
+      </div>
+
+      <div class="drawer-actions">
+        <div class="drawer-section-title">Ações (Firestore)</div>
+        <button class="btn btn-diag" onclick="triggerAction('hospedeiro_diagnostico','Rodar Autodiagnóstico')">
+          <span>Rodar Autodiagnóstico</span><span>→</span>
+        </button>
+        <button class="btn btn-error" onclick="triggerAction('sensor_temp_erro','Simular Erro de Sensor')">
+          <span>Simular Erro de Sensor</span><span>→</span>
+        </button>
+
+        <div class="drawer-section-title" style="margin-top:10px">Sintetizador de Voz</div>
+        <div style="display:flex;gap:8px;margin-bottom:6px">
+          <button class="btn" style="padding:10px;font-size:0.72rem;flex:1;justify-content:center" onclick="speakPhrase('diagnosis')">Diagnóstico</button>
+          <button class="btn" style="padding:10px;font-size:0.72rem;flex:1;justify-content:center" onclick="speakPhrase('mirror')">Espelho</button>
+        </div>
+        <div class="custom-command-container">
+          <input type="text" id="voice-input" class="cmd-input" placeholder="Escreva algo para falar..." onkeypress="handleVoiceKeyPress(event)">
+          <button class="btn-send" onclick="speakCustomText()">🗣️</button>
+        </div>
+      </div>
+
+      <div class="log-section" id="log-terminal">
+        <div class="log-title">Logs de Eventos</div>
+        <div class="log-entry log-entry-info">[SISTEMA] Painel ativo.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fundo escuro ao abrir gaveta -->
+  <div class="panel-drawer-backdrop" id="panel-backdrop" onclick="togglePanel()"></div>
 
   <!-- Boot overlay -->
   <div id="boot-overlay">

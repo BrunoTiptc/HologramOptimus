@@ -417,7 +417,7 @@ class HologramRobot {
         if (!this.audioCtx) return;
 
         const intensity = isError ? 1.0 : 0.45;
-        const duration  = isError ? 0.38 : 0.18;
+        const duration  = isError ? 0.85 : 0.55;
         const now = this.audioCtx.currentTime;
 
         // --- CRACKLE: ruído branco filtrado (faísca) ---
@@ -427,7 +427,6 @@ class HologramRobot {
         const data        = noiseBuffer.getChannelData(0);
 
         for (let i = 0; i < bufferSize; i++) {
-            // Rajadas intermitentes de ruído — padrão de choque elétrico
             data[i] = Math.random() > 0.55 ? (Math.random() * 2 - 1) : 0;
         }
 
@@ -442,6 +441,7 @@ class HologramRobot {
         const noiseGain = this.audioCtx.createGain();
         noiseGain.gain.setValueAtTime(0, now);
         noiseGain.gain.linearRampToValueAtTime(0.28 * intensity, now + 0.01);
+        noiseGain.gain.linearRampToValueAtTime(0.18 * intensity, now + duration * 0.6);
         noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         noise.connect(bandpass);
@@ -449,28 +449,28 @@ class HologramRobot {
         noiseGain.connect(this.audioCtx.destination);
         noise.start(now);
 
-        // --- BUZZ: oscilador que salta entre frequências (choque Dragon Ball) ---
-        const numBursts = isError ? 5 : 2;
+        // --- BUZZ: oscilador que salta entre frequências ---
+        const numBursts = isError ? 8 : 5;
         for (let b = 0; b < numBursts; b++) {
             const osc  = this.audioCtx.createOscillator();
             const gain = this.audioCtx.createGain();
 
             osc.type = 'sawtooth';
-            const baseFreq = 80 + Math.random() * 120;
+            const baseFreq = 60 + Math.random() * 140;
             osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.linearRampToValueAtTime(baseFreq * (2 + Math.random()), now + duration * 0.5);
+            osc.frequency.linearRampToValueAtTime(baseFreq * (1.5 + Math.random() * 2), now + duration * 0.7);
 
-            const start = now + (b / numBursts) * duration * 0.6;
-            const end   = start + duration / numBursts;
+            const start = now + (b / numBursts) * duration * 0.75;
+            const end   = start + (duration / numBursts) * 1.2;
 
             gain.gain.setValueAtTime(0, start);
-            gain.gain.linearRampToValueAtTime(0.18 * intensity, start + 0.01);
+            gain.gain.linearRampToValueAtTime(0.18 * intensity, start + 0.015);
             gain.gain.exponentialRampToValueAtTime(0.001, end);
 
             osc.connect(gain);
             gain.connect(this.audioCtx.destination);
             osc.start(start);
-            osc.stop(end);
+            osc.stop(end + 0.05);
         }
     }
 

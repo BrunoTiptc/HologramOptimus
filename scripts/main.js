@@ -6,22 +6,36 @@ window.robot = robot;
 let ws = null;
 const BACKEND_URL = "127.0.0.1:8000";
 
-const brainStatusText = document.getElementById("conn-text");
 const connDot         = document.getElementById("conn-dot");
+const brainStatusText = document.getElementById("conn-text");
 const hologramStateEl = document.getElementById("hologram-state");
 const logTerminal     = document.getElementById("log-terminal");
 
+// Drawer equivalents
+const dConnDot    = document.getElementById("drawer-conn-dot");
+const dConnText   = document.getElementById("drawer-conn-text");
+const dStateEl    = document.getElementById("drawer-hologram-state");
+
 const phrases = {
-  welcome: "Olá, operador! Eu sou o cérebro virtual do Optimus.",
+  welcome:   "Olá, operador! Eu sou o cérebro virtual do Optimus.",
   diagnosis: () => {
-    const conectado = ws && ws.readyState === WebSocket.OPEN;
-    return conectado
+    const ok = ws && ws.readyState === WebSocket.OPEN;
+    return ok
       ? "Iniciando autodiagnóstico. Conexão ativa com o cérebro FastAPI."
       : "Iniciando autodiagnóstico. Atenção: sem conexão com o cérebro. Operando em modo local.";
   },
   mirror: "Espelho, espelho meu... existe alguma IA com código mais limpo do que eu?"
 };
 
+// ── Gaveta ──────────────────────────────────────────────────────────────────
+window.togglePanel = function() {
+  const drawer   = document.getElementById('panel-drawer');
+  const backdrop = document.getElementById('panel-backdrop');
+  const open = drawer.classList.toggle('open');
+  backdrop.classList.toggle('open', open);
+};
+
+// ── Logs ─────────────────────────────────────────────────────────────────────
 function addLog(message, type = "info") {
   if (!logTerminal) return;
   const entry = document.createElement("div");
@@ -32,13 +46,18 @@ function addLog(message, type = "info") {
 }
 window.addLog = addLog;
 
+// ── Status ────────────────────────────────────────────────────────────────────
 function setStatus(text, dotClass, stateText, stateClass) {
   if (brainStatusText) brainStatusText.textContent = text;
   if (connDot)         connDot.className = dotClass;
   if (hologramStateEl) { hologramStateEl.textContent = stateText; hologramStateEl.className = stateClass; }
+  // Gaveta
+  if (dConnText) dConnText.textContent = text;
+  if (dConnDot)  dConnDot.className = dotClass;
+  if (dStateEl)  { dStateEl.textContent = stateText; dStateEl.className = `drawer-status-value ${stateClass}`; }
 }
 
-// ── Linhas de boot reais ──
+// ── Linhas de boot reais ──────────────────────────────────────────────────────
 function _addBootLine(label, value, valueClass, delay) {
   const log = document.getElementById('boot-log');
   if (!log) return;
@@ -59,12 +78,16 @@ function _runBootLog() {
   })();
   const hasVoice = !!window.speechSynthesis;
 
-  _addBootLine('Renderizador 3D',  hasWebGL ? 'OK'          : 'FALLBACK', hasWebGL ? 'boot-log-ok' : 'boot-log-warn', 300);
-  _addBootLine('Síntese de voz',   hasVoice ? 'OK'          : 'INDISP.',  hasVoice ? 'boot-log-ok' : 'boot-log-warn', 650);
-  _addBootLine('Cérebro FastAPI',  'AGUARDANDO', 'boot-log-wait', 1000);
+  _addBootLine('Renderizador 3D', hasWebGL ? 'OK' : 'FALLBACK', hasWebGL ? 'boot-log-ok' : 'boot-log-warn', 300);
+  _addBootLine('Síntese de voz',  hasVoice ? 'OK' : 'INDISP.',  hasVoice ? 'boot-log-ok' : 'boot-log-warn', 650);
+  _addBootLine('Cérebro FastAPI', 'AGUARDANDO', 'boot-log-wait', 1000);
 }
 _runBootLog();
 
+// ── Boas-vindas automático após boot (4.5s) ───────────────────────────────────
+setTimeout(() => { window.speakPhrase('welcome'); }, 4500);
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
 function connectWebSocket() {
   ws = new WebSocket(`ws://${BACKEND_URL}/ws/hologram`);
 
@@ -81,10 +104,10 @@ function connectWebSocket() {
         const state = data.state;
         if (window.speechSynthesis?.speaking && state === "idle") return;
         robot.setRobotState(state);
-        if (hologramStateEl) {
-          hologramStateEl.textContent = state.toUpperCase();
-          hologramStateEl.className = `status-value state-${state}`;
-        }
+        const txt = state.toUpperCase();
+        const cls = `status-value state-${state}`;
+        if (hologramStateEl) { hologramStateEl.textContent = txt; hologramStateEl.className = cls; }
+        if (dStateEl)         { dStateEl.textContent = txt; dStateEl.className = `drawer-status-value ${cls}`; }
       }
     } catch (e) { console.error(e); }
   };
@@ -97,6 +120,7 @@ function connectWebSocket() {
 }
 connectWebSocket();
 
+// ── Ações ──────────────────────────────────────────────────────────────────────
 window.triggerAction = async function(command, readableName) {
   try {
     await fetch(`http://${BACKEND_URL}/robot/action`, {
@@ -108,6 +132,7 @@ window.triggerAction = async function(command, readableName) {
   } catch (err) { console.error(err); }
 };
 
+// ── Voz ───────────────────────────────────────────────────────────────────────
 const synth = window.speechSynthesis;
 let currentUtterance = null;
 
@@ -116,33 +141,24 @@ function speakText(text) {
   if (synth.speaking) synth.cancel();
 
   currentUtterance = new SpeechSynthesisUtterance(text);
-  currentUtterance.lang = "pt-BR";
-  currentUtterance.pitch = 0.85;
-  currentUtterance.rate = 1.05;
+  currentUtterance.lang   = "pt-BR";
+  currentUtterance.pitch  = 0.85;
+  currentUtterance.rate   = 1.05;
 
   robot.setRobotState("speaking");
-  if (hologramStateEl) {
-    hologramStateEl.textContent = "SPEAKING";
-    hologramStateEl.className = "status-value state-speaking";
-  }
+  const speakCls = "status-value state-speaking";
+  if (hologramStateEl) { hologramStateEl.textContent = "SPEAKING"; hologramStateEl.className = speakCls; }
+  if (dStateEl)         { dStateEl.textContent = "SPEAKING"; dStateEl.className = `drawer-status-value ${speakCls}`; }
 
-  currentUtterance.onend = () => {
+  const onDone = () => {
     robot.setRobotState("idle");
-    if (hologramStateEl) {
-      hologramStateEl.textContent = "IDLE";
-      hologramStateEl.className = "status-value state-idle";
-    }
+    const idleCls = "status-value state-idle";
+    if (hologramStateEl) { hologramStateEl.textContent = "IDLE"; hologramStateEl.className = idleCls; }
+    if (dStateEl)         { dStateEl.textContent = "IDLE"; dStateEl.className = `drawer-status-value ${idleCls}`; }
     currentUtterance = null;
   };
-
-  currentUtterance.onerror = () => {
-    robot.setRobotState("idle");
-    if (hologramStateEl) {
-      hologramStateEl.textContent = "IDLE";
-      hologramStateEl.className = "status-value state-idle";
-    }
-    currentUtterance = null;
-  };
+  currentUtterance.onend   = onDone;
+  currentUtterance.onerror = onDone;
 
   if (synth.paused) synth.resume();
   synth.speak(currentUtterance);
@@ -155,10 +171,7 @@ window.speakPhrase = (key) => {
 };
 window.speakCustomText = () => {
   const input = document.getElementById("voice-input");
-  if (input && input.value.trim()) {
-    speakText(input.value.trim());
-    input.value = "";
-  }
+  if (input && input.value.trim()) { speakText(input.value.trim()); input.value = ""; }
 };
 window.handleVoiceKeyPress = (e) => { if (e.key === 'Enter') window.speakCustomText(); };
 
