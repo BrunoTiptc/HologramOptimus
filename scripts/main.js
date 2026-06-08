@@ -38,6 +38,33 @@ function setStatus(text, dotClass, stateText, stateClass) {
   if (hologramStateEl) { hologramStateEl.textContent = stateText; hologramStateEl.className = stateClass; }
 }
 
+// ── Linhas de boot reais ──
+function _addBootLine(label, value, valueClass, delay) {
+  const log = document.getElementById('boot-log');
+  if (!log) return;
+  setTimeout(() => {
+    const line = document.createElement('div');
+    line.className = 'boot-log-line';
+    line.innerHTML = `<span>${label}</span><span class="${valueClass}">${value}</span>`;
+    log.appendChild(line);
+  }, delay);
+}
+
+function _runBootLog() {
+  const hasWebGL = (() => {
+    try {
+      const c = document.createElement('canvas');
+      return !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
+    } catch(e) { return false; }
+  })();
+  const hasVoice = !!window.speechSynthesis;
+
+  _addBootLine('Renderizador 3D',  hasWebGL ? 'OK'          : 'FALLBACK', hasWebGL ? 'boot-log-ok' : 'boot-log-warn', 300);
+  _addBootLine('Síntese de voz',   hasVoice ? 'OK'          : 'INDISP.',  hasVoice ? 'boot-log-ok' : 'boot-log-warn', 650);
+  _addBootLine('Cérebro FastAPI',  'AGUARDANDO', 'boot-log-wait', 1000);
+}
+_runBootLog();
+
 function connectWebSocket() {
   ws = new WebSocket(`ws://${BACKEND_URL}/ws/hologram`);
 
