@@ -10,8 +10,9 @@ O sistema renderiza uma malha digital 3D em tempo real e reage de forma síncron
 
 <p align="center"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjRB75SwN0YVieH8jBfWCE29wzSgQXkV3KnFwzKXGeCjDSFZ8_ZlARX4btDrzDYBuIp5_ZMTWT2D7Y3XEB-CHVka1J4C2uXICb_pONhIMcihetcUqEbxqCGG1U6bZVfco4OjdR6Enpj3d5v5kTTAdhkL6WW3jiBLUoBozpu7DHQdE9i_5Lc4IyEctAwwI0/s2400/1000213242.jpg" 
      alt="Optimus Hologram Interface" 
-     width="100%" 
+     width="50%" 
      style="border-radius: 15px; border: 1px solid #d880ff;">
+
 
 </p>
 
