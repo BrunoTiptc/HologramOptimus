@@ -1,15 +1,15 @@
 import HologramRobot from './HologramRobot.js';
 
 const robot = new HologramRobot('hologram-display');
-window.robot = robot; 
+window.robot = robot;
 
 let ws = null;
-const BACKEND_URL = "127.0.0.1:8000"; 
+const BACKEND_URL = "127.0.0.1:8000";
 
 const brainStatusText = document.getElementById("conn-text");
-const connDot = document.getElementById("conn-dot");
+const connDot         = document.getElementById("conn-dot");
 const hologramStateEl = document.getElementById("hologram-state");
-const logTerminal = document.getElementById("log-terminal");
+const logTerminal     = document.getElementById("log-terminal");
 
 const phrases = {
   welcome: "Olá, operador! Eu sou o cérebro virtual do Optimus.",
@@ -23,6 +23,7 @@ const phrases = {
 };
 
 function addLog(message, type = "info") {
+  if (!logTerminal) return;
   const entry = document.createElement("div");
   entry.className = `log-entry log-entry-${type}`;
   entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
@@ -31,16 +32,19 @@ function addLog(message, type = "info") {
 }
 window.addLog = addLog;
 
+function setStatus(text, dotClass, stateText, stateClass) {
+  if (brainStatusText) brainStatusText.textContent = text;
+  if (connDot)         connDot.className = dotClass;
+  if (hologramStateEl) { hologramStateEl.textContent = stateText; hologramStateEl.className = stateClass; }
+}
+
 function connectWebSocket() {
   ws = new WebSocket(`ws://${BACKEND_URL}/ws/hologram`);
 
   ws.onopen = () => {
     addLog("Conectado ao FastAPI!", "success");
-    brainStatusText.textContent = "Conectado";
-    connDot.className = "dot dot-connected";
+    setStatus("Conectado", "dot dot-connected", "IDLE", "status-value state-idle");
     robot.setRobotState("idle");
-    hologramStateEl.textContent = "IDLE";
-    hologramStateEl.className = "status-value state-idle";
   };
 
   ws.onmessage = (event) => {
@@ -50,17 +54,16 @@ function connectWebSocket() {
         const state = data.state;
         if (window.speechSynthesis?.speaking && state === "idle") return;
         robot.setRobotState(state);
-        hologramStateEl.textContent = state.toUpperCase();
-        hologramStateEl.className = `status-value state-${state}`;
+        if (hologramStateEl) {
+          hologramStateEl.textContent = state.toUpperCase();
+          hologramStateEl.className = `status-value state-${state}`;
+        }
       }
     } catch (e) { console.error(e); }
   };
 
   ws.onclose = () => {
-    brainStatusText.textContent = "Desconectado";
-    connDot.className = "dot dot-disconnected";
-    hologramStateEl.textContent = "OFFLINE";
-    hologramStateEl.className = "status-value state-error";
+    setStatus("Desconectado", "dot dot-disconnected", "OFFLINE", "status-value state-error");
     robot.setRobotState("idle");
     setTimeout(connectWebSocket, 3000);
   };
@@ -78,7 +81,6 @@ window.triggerAction = async function(command, readableName) {
   } catch (err) { console.error(err); }
 };
 
-// Sintetizador de voz
 const synth = window.speechSynthesis;
 let currentUtterance = null;
 
@@ -88,24 +90,30 @@ function speakText(text) {
 
   currentUtterance = new SpeechSynthesisUtterance(text);
   currentUtterance.lang = "pt-BR";
-  currentUtterance.pitch = 0.85; 
-  currentUtterance.rate = 1.05;  
+  currentUtterance.pitch = 0.85;
+  currentUtterance.rate = 1.05;
 
   robot.setRobotState("speaking");
-  hologramStateEl.textContent = "SPEAKING";
-  hologramStateEl.className = "status-value state-speaking";
+  if (hologramStateEl) {
+    hologramStateEl.textContent = "SPEAKING";
+    hologramStateEl.className = "status-value state-speaking";
+  }
 
   currentUtterance.onend = () => {
     robot.setRobotState("idle");
-    hologramStateEl.textContent = "IDLE";
-    hologramStateEl.className = "status-value state-idle";
+    if (hologramStateEl) {
+      hologramStateEl.textContent = "IDLE";
+      hologramStateEl.className = "status-value state-idle";
+    }
     currentUtterance = null;
   };
 
   currentUtterance.onerror = () => {
     robot.setRobotState("idle");
-    hologramStateEl.textContent = "IDLE";
-    hologramStateEl.className = "status-value state-idle";
+    if (hologramStateEl) {
+      hologramStateEl.textContent = "IDLE";
+      hologramStateEl.className = "status-value state-idle";
+    }
     currentUtterance = null;
   };
 
@@ -120,7 +128,7 @@ window.speakPhrase = (key) => {
 };
 window.speakCustomText = () => {
   const input = document.getElementById("voice-input");
-  if (input.value.trim()) {
+  if (input && input.value.trim()) {
     speakText(input.value.trim());
     input.value = "";
   }
