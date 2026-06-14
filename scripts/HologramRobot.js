@@ -113,7 +113,7 @@ class HologramRobot {
         `;
 
         const textureLoader = new THREE.TextureLoader();
-        const faceTexture = textureLoader.load('/assets/robot-face-bg.png');
+        const faceTexture = textureLoader.load('../assets/robot-face-bg.png');
 
         this.faceMaterial = new THREE.ShaderMaterial({
             uniforms: {

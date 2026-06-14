@@ -27,7 +27,7 @@
   </div>
 
   <!-- Botão do painel — abre gaveta, centralizado no fundo -->
-  <button class="panel-btn" onclick="togglePanel()" title="Abrir Painel de Controle">
+  <button class="panel-btn" id="panel-btn" title="Abrir Painel de Controle">
     <span class="panel-btn-icon">⚙️</span>
     <span class="panel-btn-label">PAINEL</span>
   </button>
@@ -37,7 +37,7 @@
     <div class="panel-drawer-bar">
       <div class="panel-drawer-pill"></div>
       <span class="panel-drawer-title">⚙️ PAINEL DE CONTROLE</span>
-      <button class="panel-drawer-close" onclick="togglePanel()">✕</button>
+      <button class="panel-drawer-close" id="panel-close-btn" title="Fechar painel">✕</button>
     </div>
 
     <div class="panel-drawer-body">
@@ -93,7 +93,7 @@
   </div>
 
   <!-- Fundo escuro ao abrir gaveta -->
-  <div class="panel-drawer-backdrop" id="panel-backdrop" onclick="togglePanel()"></div>
+  <div class="panel-drawer-backdrop" id="panel-backdrop"></div>
 
   <!-- Boot overlay -->
   <div id="boot-overlay">
@@ -102,5 +102,6 @@
   </div>
 
   <script type="module" src="scripts/main.js"></script>
+  <script src="scripts/panel-binding.js"></script>
 </body>
 </html>
