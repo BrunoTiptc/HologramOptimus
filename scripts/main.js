@@ -100,16 +100,29 @@ function connectWebSocket() {
   ws.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
+
       if (data.event === "state_change") {
-        const state = data.state;
+        // Suporta formato novo {payload:{state}} e legado {state}
+        const state = data.payload?.state ?? data.state;
+        if (!state) return;
         if (window.speechSynthesis?.speaking && state === "idle") return;
         robot.setRobotState(state);
+        addLog(`Estado: ${state}`, "info");
         const txt = state.toUpperCase();
         const cls = `status-value state-${state}`;
         if (hologramStateEl) { hologramStateEl.textContent = txt; hologramStateEl.className = cls; }
         if (dStateEl)         { dStateEl.textContent = txt; dStateEl.className = `drawer-status-value ${cls}`; }
       }
-    } catch (e) { console.error(e); }
+
+      // Voz recebida via Redis/broadcast de outra sessão
+      else if (data.event === "voice_broadcast") {
+        const textToSpeak = data.payload?.text;
+        if (textToSpeak) {
+          addLog(`[REDIS] Voz recebida: "${textToSpeak}"`, "info");
+          speakText(textToSpeak);
+        }
+      }
+    } catch (e) { console.error("Erro WebSocket:", e); }
   };
 
   ws.onclose = () => {
