@@ -1,5 +1,7 @@
 let ws = null;
 const BACKEND_URL = "127.0.0.1:8000";
+const HISTORY_KEY  = "optimus_voice_history";
+const HISTORY_MAX  = 20;
 
 const brainStatusText = document.getElementById("conn-text");
 const connDot         = document.getElementById("conn-dot");
@@ -16,6 +18,7 @@ const phrases = {
   mirror: "Espelho, espelho meu... existe alguma IA com código mais limpo do que eu?"
 };
 
+// ── Logs ─────────────────────────────────────────────────────────────────────
 function addLog(message, type = "info") {
   if (!logTerminal) return;
   const entry = document.createElement("div");
@@ -26,12 +29,60 @@ function addLog(message, type = "info") {
 }
 window.addLog = addLog;
 
+// ── Status ────────────────────────────────────────────────────────────────────
 function setStatus(text, dotClass, stateText, stateClass) {
   if (brainStatusText) brainStatusText.textContent = text;
   if (connDot)         connDot.className = dotClass;
   if (hologramStateEl) { hologramStateEl.textContent = stateText; hologramStateEl.className = stateClass; }
 }
 
+// ── Memória de Vozes (localStorage) ──────────────────────────────────────────
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveVoiceEntry(text, source = "manual") {
+  const history = loadHistory();
+  history.unshift({ text, source, ts: Date.now() });
+  if (history.length > HISTORY_MAX) history.pop();
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById("voice-history-list");
+  if (!list) return;
+  const history = loadHistory();
+  if (history.length === 0) {
+    list.innerHTML = '<div class="voice-history-empty">Nenhuma fala registrada ainda.</div>';
+    return;
+  }
+  const sourceLabel = { manual: "Manual", redis: "Redis", boot: "Boot" };
+  list.innerHTML = history.map(entry => {
+    const time = new Date(entry.ts).toLocaleTimeString();
+    const src  = entry.source || "manual";
+    return `
+      <div class="voice-history-item source-${src}">
+        <div class="voice-history-text">"${entry.text}"</div>
+        <div class="voice-history-meta">
+          <span>${time}</span>
+          <span class="voice-history-source-tag">${sourceLabel[src] || src}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+window.clearVoiceHistory = function() {
+  localStorage.removeItem(HISTORY_KEY);
+  renderHistory();
+  addLog("Memória de vozes limpa.", "info");
+};
+
+// Carrega histórico ao abrir
+renderHistory();
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
 function connectWebSocket() {
   ws = new WebSocket(`ws://${BACKEND_URL}/ws/hologram`);
 
@@ -45,7 +96,6 @@ function connectWebSocket() {
       const data = JSON.parse(event.data);
 
       if (data.event === "state_change") {
-        // Suporta formato novo {payload:{state}} e legado {state}
         const state = data.payload?.state ?? data.state;
         if (!state) return;
         addLog(`Estado: ${state}`, "info");
@@ -53,17 +103,14 @@ function connectWebSocket() {
           hologramStateEl.textContent = state.toUpperCase();
           hologramStateEl.className = `status-value state-${state}`;
         }
-      }
-
-      // Voz recebida via Redis de outra sessão
-      else if (data.event === "voice_broadcast") {
+      } else if (data.event === "voice_broadcast") {
         const text = data.payload?.text;
         if (text) {
           addLog(`[REDIS] Voz recebida: "${text.substring(0, 50)}"`, "info");
+          saveVoiceEntry(text, "redis");
           speakText(text);
         }
       }
-
     } catch (e) { console.error("Erro WebSocket:", e); }
   };
 
@@ -74,6 +121,7 @@ function connectWebSocket() {
 }
 connectWebSocket();
 
+// ── Ações ──────────────────────────────────────────────────────────────────────
 window.triggerAction = async function(command, readableName) {
   try {
     await fetch(`http://${BACKEND_URL}/robot/action`, {
@@ -85,15 +133,17 @@ window.triggerAction = async function(command, readableName) {
   } catch (err) { addLog("Erro ao enviar comando.", "error"); }
 };
 
+// ── Voz ───────────────────────────────────────────────────────────────────────
 const synth = window.speechSynthesis;
 
-function speakText(text) {
+function speakText(text, source = "manual") {
   if (!synth) return;
   if (synth.speaking) synth.cancel();
   const utt = new SpeechSynthesisUtterance(text);
   utt.lang  = "pt-BR";
   utt.pitch = 0.85;
   utt.rate  = 1.05;
+  saveVoiceEntry(text, source);
   addLog(`[VOZ] "${text.substring(0, 50)}"`, "info");
   synth.speak(utt);
 }

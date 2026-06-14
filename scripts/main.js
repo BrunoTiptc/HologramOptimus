@@ -84,8 +84,55 @@ function _runBootLog() {
 }
 _runBootLog();
 
+// ── Memória de Vozes (localStorage) ──────────────────────────────────────────
+const HISTORY_KEY = "optimus_voice_history";
+const HISTORY_MAX = 20;
+
+function saveVoiceEntry(text, source = "manual") {
+  try {
+    const history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    history.unshift({ text, source, ts: Date.now() });
+    if (history.length > HISTORY_MAX) history.pop();
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    _renderVoiceHistory();
+  } catch(e) {}
+}
+
+function _renderVoiceHistory() {
+  const list = document.getElementById("voice-history-list");
+  if (!list) return;
+  try {
+    const history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    if (history.length === 0) {
+      list.innerHTML = '<div class="voice-history-empty">Nenhuma fala registrada ainda.</div>';
+      return;
+    }
+    const srcLabel = { manual: "Manual", redis: "Redis", boot: "Boot" };
+    list.innerHTML = history.map(e => `
+      <div class="voice-history-item source-${e.source||'manual'}">
+        <div class="voice-history-text">"${e.text}"</div>
+        <div class="voice-history-meta">
+          <span>${new Date(e.ts).toLocaleTimeString()}</span>
+          <span class="voice-history-source-tag">${srcLabel[e.source]||e.source}</span>
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+window.clearVoiceHistory = function() {
+  localStorage.removeItem(HISTORY_KEY);
+  _renderVoiceHistory();
+  addLog("Memória de vozes limpa.", "info");
+};
+
+// Carrega histórico ao abrir a gaveta
+_renderVoiceHistory();
+
 // ── Boas-vindas automático após boot (6s — depois que tudo assentou) ──────────
-setTimeout(() => { window.speakPhrase('welcome'); }, 6000);
+setTimeout(() => {
+  const welcome = "Olá, operador! Eu sou o cérebro virtual do Optimus.";
+  speakText(welcome, "boot");
+}, 6000);
 
 // ── WebSocket ─────────────────────────────────────────────────────────────────
 function connectWebSocket() {
@@ -119,7 +166,7 @@ function connectWebSocket() {
         const textToSpeak = data.payload?.text;
         if (textToSpeak) {
           addLog(`[REDIS] Voz recebida: "${textToSpeak}"`, "info");
-          speakText(textToSpeak);
+          speakText(textToSpeak, "redis");
         }
       }
     } catch (e) { console.error("Erro WebSocket:", e); }
@@ -149,9 +196,11 @@ window.triggerAction = async function(command, readableName) {
 const synth = window.speechSynthesis;
 let currentUtterance = null;
 
-function speakText(text) {
+function speakText(text, source = "manual") {
   if (!synth) return;
   if (synth.speaking) synth.cancel();
+
+  saveVoiceEntry(text, source);
 
   currentUtterance = new SpeechSynthesisUtterance(text);
   currentUtterance.lang   = "pt-BR";
