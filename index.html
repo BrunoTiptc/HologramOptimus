@@ -74,7 +74,19 @@
           <button class="btn-send" onclick="speakCustomText()">🗣️</button>
         </div>
       </div>
-
+      <div class="watson-inspector-section">
+          <div class="drawer-section-title" style="margin-top:10px">🧠 Live Inspector (Watson Memory)</div>
+          <div class="watson-inspector-card">
+            <div class="inspector-row"><strong>Intenção:</strong> <span id="watson-intent" class="state-error">NENHUMA</span></div>
+            <div class="inspector-row"><strong>Operador:</strong> <span id="watson-operator">-</span></div>
+            <div class="inspector-row"><strong>Contexto/Slots:</strong></div>
+            <pre id="watson-slots" style="margin: 4px 0 0 0; font-size: 0.7rem; color: #00ffcc; background: rgba(0,0,0,0.3); padding: 6px; border-radius: 4px; overflow-x: auto;">{}</pre>
+          </div>
+        </div>
+        <div class="log-section" id="log-terminal">
+          <div class="log-title">Logs de Eventos</div>
+          <div class="log-entry log-entry-info">[SISTEMA] Painel ativo.</div>
+        </div>
       <div class="log-section" id="log-terminal">
         <div class="log-title">Logs de Eventos</div>
         <div class="log-entry log-entry-info">[SISTEMA] Painel ativo.</div>

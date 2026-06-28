@@ -520,3 +520,19 @@
       width: 100%;
       max-width: 460px;
     }
+
+    .watson-inspector-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(0, 255, 204, 0.15);
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 12px;
+    font-family: 'Space Grotesk', sans-serif;
+}
+.inspector-row {
+    font-size: 0.8rem;
+    margin-bottom: 4px;
+    color: #e0e0e0;
+}
+.state-success { color: #00ffcc; text-shadow: 0 0 5px rgba(0,255,204,0.5); }
+.state-error { color: #ff0055; text-shadow: 0 0 5px rgba(255,0,85,0.5); }

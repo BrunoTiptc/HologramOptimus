@@ -4,11 +4,11 @@ const robot = new HologramRobot('hologram-display');
 window.robot = robot; 
 
 let ws = null;
-const BACKEND_URL = "127.0.0.1:8000"; 
+const BACKEND_URL = "127.0.0.1:8000"; // <-- Limpo e apontando para o IP estável
 
 const brainStatusText = document.getElementById("conn-text");
 const connDot = document.getElementById("conn-dot");
-const hologramStateEl = document.getElementById("hologram-state");
+const hologramStateEl = document.getElementById("drawer-hologram-state");
 const logTerminal = document.getElementById("log-terminal");
 
 const phrases = {
@@ -30,10 +30,16 @@ function connectWebSocket() {
   ws = new WebSocket(`ws://${BACKEND_URL}/ws/hologram`);
 
   ws.onopen = () => {
-    addLog("Conectado ao FastAPI!", "success");
-    brainStatusText.textContent = "Conectado";
-    connDot.className = "dot dot-connected";
-  };
+  addLog("Conectado ao FastAPI!", "success");
+  brainStatusText.textContent = "Conectado";
+  connDot.className = "dot dot-connected";
+  
+  // Atualiza a gaveta do painel
+  const drawerConnText = document.getElementById("drawer-conn-text");
+  const drawerConnDot = document.getElementById("drawer-conn-dot");
+  if (drawerConnText) drawerConnText.textContent = "Conectado";
+  if (drawerConnDot) drawerConnDot.className = "dot dot-connected";
+};
 
   ws.onmessage = (event) => {
     try {
@@ -67,10 +73,22 @@ function connectWebSocket() {
   };
 
   ws.onclose = () => {
-    brainStatusText.textContent = "Desconectado";
-    connDot.className = "dot dot-disconnected";
-    setTimeout(connectWebSocket, 3000);
-  };
+  brainStatusText.textContent = "Desconectado";
+  connDot.className = "dot dot-disconnected";
+  
+  // Atualiza a gaveta do painel
+  const drawerConnText = document.getElementById("drawer-conn-text");
+  const drawerConnDot = document.getElementById("drawer-conn-dot");
+  if (drawerConnText) drawerConnText.textContent = "Desconectado";
+  if (drawerConnDot) drawerConnDot.className = "dot dot-disconnected";
+  
+  if (hologramStateEl) {
+    hologramStateEl.textContent = "OFFLINE";
+    hologramStateEl.className = "status-value state-error";
+  }
+  
+  setTimeout(connectWebSocket, 3000);
+};
 }
 connectWebSocket();
 
@@ -131,9 +149,194 @@ window.speakCustomText = () => {
 };
 window.handleVoiceKeyPress = (e) => { if (e.key === 'Enter') window.speakCustomText(); };
 
+// --- 1. SEUS ATALHOS ATUAIS (Mantidos para teste rápido) ---
 window.addEventListener('keydown', (event) => {
   if (document.activeElement.tagName === 'INPUT') return;
   if (event.key === '1') window.speakPhrase('welcome');
   if (event.key === '2') window.speakPhrase('diagnosis');
   if (event.key === '3') window.speakPhrase('mirror');
 });
+
+// --- 2. NOVA INTEGRAÇÃO COM O CÉREBRO FASTAPI ---
+// Aguarda o HTML carregar para mapear os elementos da tela
+document.addEventListener('DOMContentLoaded', () => {
+    // ATENÇÃO: Verifique no seu index.html se os IDs são exatamente esses ('chat-input' e 'send-btn')
+    const chatInput = document.getElementById('chat-input') || document.querySelector('input[type="text"]');
+    const sendButton = document.getElementById('send-btn') || document.querySelector('button');
+
+    if (!chatInput) {
+        console.warn("Aviso: Campo de entrada de texto não encontrado no HTML.");
+        return;
+    }
+
+    // Função principal que envia a mensagem para a FastAPI
+    async function handleSendMessage() {
+        const text = chatInput.value.trim();
+        if (!text) return;
+
+        try {
+            // Desativa o input e o botão para evitar múltiplos envios enquanto a IA processa
+            chatInput.disabled = true;
+            if (sendButton) sendButton.disabled = true;
+
+            // Envia o texto para o motor de NLP/Watson na FastAPI
+            const response = await fetch(`http://${BACKEND_URL}/robot/chat`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    message: text,
+                    userId: "operador_default", // Mude aqui se tiver controle de usuários
+                    sessionId: "sessao_ativa"    // Mude aqui para controlar as 5 interações do Watson
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`Erro na API: ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            // Envia a resposta da IA para a sua Web Speech API local (que ativa o rosto magenta/púrpura)
+            if (data && data.response) {
+                // Usando window.speakText (ou ajuste para a sua função nativa de fala)
+                if (typeof window.speakText === 'function') {
+                    window.speakText(data.response);
+                } else {
+                    console.log("IA Respondeu:", data.response);
+                }
+            }
+
+        } catch (error) {
+            console.error("Erro ao conectar com o cérebro FastAPI:", error);
+            if (typeof window.speakText === 'function') {
+                window.speakText("Erro de comunicação com o sistema central.");
+            }
+        } finally {
+            // Reativa os campos e limpa a caixa de texto
+            chatInput.disabled = false;
+            if (sendButton) sendButton.disabled = false;
+            chatInput.value = '';
+            chatInput.focus();
+        }
+    }
+
+
+    // Dispara ao clicar no botão 🗣️
+    if (sendButton) {
+        sendButton.addEventListener('click', handleSendMessage);
+    }
+
+    // Dispara ao apertar "Enter" dentro do campo de texto
+    chatInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            handleSendMessage();
+        }
+    });
+});
+
+// --- INTEGRAÇÃO DO CHAT COM A FASTAPI (PROJECT OPTIMUS) ---
+
+// Torna as funções globais para que o index.html consiga acessá-las via onclick/onkeypress
+window.speakCustomText = async function() {
+    const voiceInput = document.getElementById('voice-input');
+    const sendButton = document.querySelector('.btn-send');
+    
+    // Mapeia os novos elementos do Live Inspector
+    const watsonIntent = document.getElementById('watson-intent');
+    const watsonOperator = document.getElementById('watson-operator');
+    const watsonSlots = document.getElementById('watson-slots');
+    
+    if (!voiceInput) return;
+    
+    const text = voiceInput.value.trim();
+    if (!text) return;
+
+    try {
+        voiceInput.disabled = true;
+        if (sendButton) sendButton.style.opacity = '0.5';
+
+        const response = await fetch('http://127.0.0.1:8000/robot/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                message: text,
+                userId: "operador_default",
+                sessionId: "sessao_ativa"
+            })
+        });
+
+        if (!response.ok) throw new Error(`Erro na API: ${response.status}`);
+        const data = await response.json();
+
+        // --- ATUALIZAÇÃO DO LIVE INSPECTOR ---
+        if (data) {
+            // Atualiza a Intenção Detectada (Ex: saudações, diagnóstico)
+            if (watsonIntent) {
+                watsonIntent.textContent = (data.intent || 'NÃO DETECTADA').toUpperCase();
+                watsonIntent.className = data.intent ? "state-success" : "state-error"; 
+                // Nota: usei as classes padrão do seu CSS se existirem, ou mude para ajustar a cor
+            }
+
+            // Atualiza o Operador extraído via Slot-Filling
+            if (watsonOperator) {
+                // Tenta buscar de dentro dos slots ou do contexto do Watson
+                const nomeOperador = data.slots?.operador || data.context?.operador || '-';
+                watsonOperator.textContent = nomeOperador;
+            }
+
+            // Exibe o JSON completo de variáveis de contexto limpo e formatado
+            if (watsonSlots) {
+                const contextoExibicao = data.slots || data.context || {};
+                watsonSlots.textContent = JSON.stringify(contextoExibicao, null, 2);
+            }
+        }
+        // -------------------------------------
+
+        // Fluxo de áudio normal
+        if (data && data.response) {
+            if (typeof window.speakText === 'function') {
+                window.speakText(data.response);
+            } else if (typeof window.speakPhrase === 'function') {
+                window.speakPhrase(data.response); 
+            }
+        }
+
+    } catch (error) {
+        console.error("Erro ao conectar com a FastAPI:", error);
+        if (typeof window.speakText === 'function') {
+            window.speakText("Erro de comunicação com o sistema central.");
+        }
+    } finally {
+        voiceInput.disabled = false;
+        if (sendButton) sendButton.style.opacity = '1';
+        voiceInput.value = '';
+        voiceInput.focus();
+    }
+};
+
+// Substitua o seu fetch por este:
+const response = await fetch("http://127.0.0.1:8000/robot/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ 
+    userId: "operador_bruno",      // ID do usuário (pode ser dinâmico ou fixo para teste)
+    sessionId: "sessao_optimus_1", // ID da sessão atual (pode ser dinâmico ou fixo para teste)
+    message: "teste"               // A mensagem do usuário
+  })
+});
+
+const data = await response.json();
+console.log(data); // aqui você vê a resposta
+
+// Função para limpar o terminal de logs/histórico de voz
+window.clearVoiceHistory = function() {
+    const logTerminal = document.getElementById("log-terminal");
+    if (logTerminal) {
+        logTerminal.innerHTML = ""; // Apaga todas as linhas de log na tela
+        addLog("Histórico de logs limpo pelo operador.", "info");
+    } else {
+        console.warn("Elemento 'log-terminal' não foi encontrado para limpar.");
+    }
+};
