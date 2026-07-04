@@ -8,6 +8,14 @@ const connDot         = document.getElementById("conn-dot");
 const hologramStateEl = document.getElementById("hologram-state");
 const logTerminal     = document.getElementById("log-terminal");
 
+// Novos elementos de interface
+const firestoreText   = document.getElementById("firestore-text");
+const firestoreDot    = document.getElementById("firestore-dot");
+const redisText       = document.getElementById("redis-text");
+const redisDot        = document.getElementById("redis-dot");
+const sessionsListEl  = document.getElementById("firestore-sessions");
+const redisKeysListEl = document.getElementById("redis-keys");
+
 const phrases = {
   diagnosis: () => {
     const ok = ws && ws.readyState === WebSocket.OPEN;
@@ -29,7 +37,7 @@ function addLog(message, type = "info") {
 }
 window.addLog = addLog;
 
-// ── Status ────────────────────────────────────────────────────────────────────
+// ── Status Geral ──────────────────────────────────────────────────────────────
 function setStatus(text, dotClass, stateText, stateClass) {
   if (brainStatusText) brainStatusText.textContent = text;
   if (connDot)         connDot.className = dotClass;
@@ -95,6 +103,7 @@ function connectWebSocket() {
     try {
       const data = JSON.parse(event.data);
 
+      // 1. Mudança de Estado Geral do Holograma
       if (data.event === "state_change") {
         const state = data.payload?.state ?? data.state;
         if (!state) return;
@@ -103,19 +112,68 @@ function connectWebSocket() {
           hologramStateEl.textContent = state.toUpperCase();
           hologramStateEl.className = `status-value state-${state}`;
         }
-      } else if (data.event === "voice_broadcast") {
+      } 
+      
+      // 2. Transmissão de Voz via Redis Pub/Sub
+      else if (data.event === "voice_broadcast") {
         const text = data.payload?.text;
         if (text) {
           addLog(`[REDIS] Voz recebida: "${text.substring(0, 50)}"`, "info");
           saveVoiceEntry(text, "redis");
           speakText(text);
         }
+      } 
+      
+      // 3. Atualização de Infraestrutura (Redis + Firestore) vinda do Python
+      else if (data.event === "infra_status") {
+        const payload = data.payload || {};
+        
+        // Atualiza status visual do Firestore
+        if (firestoreText && firestoreDot) {
+          firestoreText.textContent = payload.firestore === "connected" ? "Conectado" : "Desconectado";
+          firestoreDot.className = payload.firestore === "connected" ? "dot dot-connected" : "dot dot-disconnected";
+        }
+
+        // Atualiza status visual do Redis
+        if (redisText && redisDot) {
+          redisText.textContent = payload.redis === "connected" ? "Conectado" : "Desconectado";
+          redisDot.className = payload.redis === "connected" ? "dot dot-connected" : "dot dot-disconnected";
+        }
+
+        // Atualiza Lista de Sessões Ativas
+        if (sessionsListEl && payload.sessions) {
+          if (payload.sessions.length === 0) {
+            sessionsListEl.innerHTML = '<div class="voice-history-empty">Nenhuma sessão ativa encontrada.</div>';
+          } else {
+            sessionsListEl.innerHTML = payload.sessions.map(s => `
+              <div style="padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                👤 <strong>Sessão:</strong> ${s.id} | <span style="opacity:0.7">Usuário: ${s.userId}</span>
+              </div>
+            `).join('');
+          }
+        }
+
+        // Atualiza Lista de Chaves do Redis
+        if (redisKeysListEl && payload.redis_keys) {
+          if (payload.redis_keys.length === 0) {
+            redisKeysListEl.innerHTML = '<div class="voice-history-empty">Nenhuma chave detectada.</div>';
+          } else {
+            redisKeysListEl.innerHTML = payload.redis_keys.map(k => `
+              <div style="color: #00ffcc; padding: 2px 0;">🔑 ${k}</div>
+            `).join('');
+          }
+        }
       }
+
     } catch (e) { console.error("Erro WebSocket:", e); }
   };
 
   ws.onclose = () => {
     setStatus("Desconectado", "dot dot-disconnected", "OFFLINE", "status-value state-error");
+    if (firestoreText) firestoreText.textContent = "Desconectado";
+    if (firestoreDot) firestoreDot.className = "dot dot-disconnected";
+    if (redisText) redisText.textContent = "Desconectado";
+    if (redisDot) redisDot.className = "dot dot-disconnected";
     setTimeout(connectWebSocket, 3000);
   };
 }
@@ -157,3 +215,4 @@ window.speakCustomText = () => {
   if (input && input.value.trim()) { speakText(input.value.trim()); input.value = ""; }
 };
 window.handleVoiceKeyPress = (e) => { if (e.key === 'Enter') window.speakCustomText(); };
+

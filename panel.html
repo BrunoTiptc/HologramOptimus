@@ -39,6 +39,32 @@
           <div class="status-label">Estado Visual</div>
           <div class="status-value state-error" id="hologram-state">OFFLINE</div>
         </div>
+        <div class="status-card">
+          <div class="status-label">Banco Firestore</div>
+          <div class="status-value" id="firestore-status">
+            <span class="dot dot-disconnected" id="firestore-dot"></span>
+            <span id="firestore-text">Desconectado</span>
+          </div>
+        </div>
+        <div class="status-card">
+          <div class="status-label">Cache Redis</div>
+          <div class="status-value" id="redis-status">
+            <span class="dot dot-disconnected" id="redis-dot"></span>
+            <span id="redis-text">Desconectado</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions-section" style="margin-top: 15px;">
+        <div class="actions-title">🧠 Sessões Ativas (Firestore)</div>
+        <div id="firestore-sessions" class="voice-history-list" style="max-height: 120px; overflow-y: auto; font-size: 0.8rem; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 6px; margin-bottom: 10px;">
+          <div class="voice-history-empty">Nenhuma sessão ativa encontrada.</div>
+        </div>
+
+        <div class="actions-title">🔑 Chaves Ativas (Redis)</div>
+        <div id="redis-keys" class="voice-history-list" style="max-height: 120px; overflow-y: auto; font-size: 0.8rem; font-family: monospace; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 6px;">
+          <div class="voice-history-empty">Nenhuma chave detectada.</div>
+        </div>
       </div>
 
       <div class="actions-section">
@@ -86,3 +112,4 @@
   <script type="module" src="scripts/panel.js"></script>
 </body>
 </html>
+
