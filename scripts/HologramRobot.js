@@ -264,7 +264,7 @@ class HologramRobot {
         this.container.style.transition = 'opacity 1.2s ease';
 
         // Som de boot imediato (sub-grave → sweep → beeps)
-        this._playBootSound();
+        // this._playBootSound(); // Defer boot sound until user interaction
 
         // Fase 1 (1.8s): overlay ainda visível, Three.js já carregando
         setTimeout(() => {
@@ -305,37 +305,83 @@ class HologramRobot {
     }
 
     _initAudio() {
+        // Initialize audio context lazily; will be created on first user interaction.
         this.audioCtx = null;
         this._bootSoundPlayed = false;
 
-        // Tenta criar AudioContext imediatamente (funciona se veio de navegação com clique)
-        try {
-            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            if (this.audioCtx.state === 'suspended') {
-                this.audioCtx.resume();
-            }
-        } catch (e) {
-            this.audioCtx = null;
-        }
+        // Attach listeners that will unlock audio on first user gesture.
+        this._attachAudioUnlockListeners();
 
-        // Fallback: destrava no primeiro click/tecla (caso autoplay seja bloqueado)
+        // Create visual hint overlay to prompt the user.
+        this._createAudioHint();
+    }
+
+    // Helper: attach listeners to unlock AudioContext on first user interaction
+    _attachAudioUnlockListeners() {
         const unlock = () => {
             if (!this.audioCtx) {
                 this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            } else if (this.audioCtx.state === 'suspended') {
-                this.audioCtx.resume();
             }
+            const resumePromise = this.audioCtx.state === 'suspended'
+                ? this.audioCtx.resume()
+                : Promise.resolve();
+            resumePromise.then(() => {
+                if (!this._bootSoundPlayed) {
+                    this._bootSoundPlayed = true;
+                    this._playBootSound();
+                }
+            });
+            // hide UI hint if present
+            const hint = document.getElementById('audio-hint');
+            if (hint) hint.style.display = 'none';
         };
-        document.addEventListener('click', unlock, { once: false });
-        document.addEventListener('keydown', unlock, { once: false });
+        window.addEventListener('click', unlock, { once: true });
+        window.addEventListener('keydown', unlock, { once: true });
+        window.addEventListener('touchstart', unlock, { once: true });
+    }
+
+    // Helper: create a fixed audio hint overlay prompting user interaction
+    _createAudioHint() {
+        if (!document.getElementById('audio-hint')) {
+            const hintDiv = document.createElement('div');
+            hintDiv.id = 'audio-hint';
+            hintDiv.textContent = '👍 Click, press any key or tap to enable audio';
+            Object.assign(hintDiv.style, {
+                position: 'fixed',
+                top: '12px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                background: 'rgba(0,0,0,0.8)',
+                color: '#fff',
+                padding: '8px 14px',
+                borderRadius: '6px',
+                zIndex: 9999,
+                fontFamily: 'Outfit, sans-serif',
+                fontSize: '14px',
+                cursor: 'pointer',
+                userSelect: 'none',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
+            });
+            document.body.appendChild(hintDiv);
+        }
+    }
+
+    _ensureAudioContext() {
+        if (!this.audioCtx) {
+            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.audioCtx.state === 'suspended') {
+            this.audioCtx.resume();
+        }
     }
 
     _playBootSound() {
-        if (!this.audioCtx) return;
-        const ctx = this.audioCtx;
-        const now = ctx.currentTime;
 
-        // --- FASE 1 (0–0.6s): Sub-grave pulsando — máquina acordando ---
+
+        if (!this.audioCtx) return;
+        if (this.audioCtx.state === 'suspended') return;
+        const ctx = this.audioCtx;
+        const now = ctx.currentTime;  // --- FASE 1 (0–0.6s): Sub-grave pulsando — máquina acordando ---
         const sub = ctx.createOscillator();
         const subGain = ctx.createGain();
         sub.type = 'sine';
@@ -414,7 +460,11 @@ class HologramRobot {
     }
 
     _playGlitchSound(isError = false) {
-        if (!this.audioCtx) return;
+        // Ensure AudioContext is available but do not force playback if still suspended.
+        if (!this.audioCtx) {
+            this._ensureAudioContext();
+        }
+        if (!this.audioCtx || this.audioCtx.state === 'suspended') return;
 
         const intensity = isError ? 1.0 : 0.45;
         const duration  = isError ? 0.85 : 0.55;
